@@ -935,22 +935,17 @@ struct ImportSession: Equatable {
         }
     }
 
-    /// Returns a limit failure when the bytes or the decoded entry count are over the cap.
-    /// The payload is not kept, so Import cannot write it. Other read errors stay inline.
+    /// Returns a size failure before the payload is kept, so Import cannot write it.
+    /// Other read errors stay inline.
     @discardableResult
     mutating func receiveFile(name: String, data: Data) -> ImportLimitError? {
         mode = .merge
-        if case .failure(let error) = ImportValidator.validate(byteCount: data.count, entryCount: 0) {
+        if let error = ImportLimitError.make(validating: data.count, fileName: name) {
             source = .empty
             return error
         }
         do {
             let payload = try ImportExchange.parse(data: data, filename: name)
-            let entryCount = payload.recordCount
-            if case .failure(let error) = ImportValidator.validate(byteCount: data.count, entryCount: entryCount) {
-                source = .empty
-                return error
-            }
             source = .valid(name: name, byteCount: data.count, payload: payload)
             return nil
         } catch let error as ImportReadError {
@@ -1001,8 +996,9 @@ enum ImportFileAccess {
 
         // `.fileSizeKey` on the security-scoped URL, before the bytes are read.
         // A missing size is its own rejection. The file is not loaded either way.
+        let name = url.lastPathComponent.isEmpty ? "Export" : url.lastPathComponent
         let reportedSize = byteCount(url: url)
-        if case .failure(let error) = ImportValidator.validate(byteCount: reportedSize, entryCount: 0) {
+        if let error = ImportLimitError.make(validating: reportedSize, fileName: name) {
             throw error
         }
 
@@ -1012,10 +1008,9 @@ enum ImportFileAccess {
         } catch {
             throw ImportReadError.notMaritimeExport
         }
-        if case .failure(let error) = ImportValidator.validate(byteCount: data.count, entryCount: 0) {
+        if let error = ImportLimitError.make(validating: data.count, fileName: name) {
             throw error
         }
-        let name = url.lastPathComponent.isEmpty ? "Export" : url.lastPathComponent
         return ImportReadFile(name: name, data: data)
     }
 

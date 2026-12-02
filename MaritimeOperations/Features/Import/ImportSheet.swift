@@ -102,7 +102,7 @@ struct ImportSheet: View {
         } message: {
             Text("Nothing was changed.")
         }
-        .alert(ImportLimitCopy.tooLargeTitle, isPresented: tooLargePresented) {
+        .alert(ImportLimitCopy.tooLargeTitle(), isPresented: tooLargePresented) {
             limitAlertActions
         } message: {
             limitAlertMessage(
@@ -110,15 +110,7 @@ struct ImportSheet: View {
                 identifier: ImportLimitCopy.tooLargeIdentifier
             )
         }
-        .alert(ImportLimitCopy.tooManyEntriesTitle, isPresented: tooManyPresented) {
-            limitAlertActions
-        } message: {
-            limitAlertMessage(
-                displayedFailureMessage(identifier: ImportLimitCopy.tooManyEntriesIdentifier),
-                identifier: ImportLimitCopy.tooManyEntriesIdentifier
-            )
-        }
-        .alert(ImportLimitCopy.unknownSizeTitle, isPresented: unknownSizePresented) {
+        .alert(ImportLimitCopy.unknownSizeTitle(), isPresented: unknownSizePresented) {
             limitAlertActions
         } message: {
             limitAlertMessage(
@@ -395,23 +387,12 @@ struct ImportSheet: View {
 
     private var unknownSizePresented: Binding<Bool> {
         Binding(
-            get: { limitFailure == .unknownSize },
-            set: { isPresented in
-                if !isPresented, limitFailure == .unknownSize {
-                    limitFailure = nil
-                }
-            }
-        )
-    }
-
-    private var tooManyPresented: Binding<Bool> {
-        Binding(
             get: {
-                if case .tooManyEntries = limitFailure { return true }
+                if case .unknownSize = limitFailure { return true }
                 return false
             },
             set: { isPresented in
-                if !isPresented, case .tooManyEntries = limitFailure {
+                if !isPresented, case .unknownSize = limitFailure {
                     limitFailure = nil
                 }
             }
@@ -422,7 +403,7 @@ struct ImportSheet: View {
     /// Neither button is destructive.
     @ViewBuilder
     private var limitAlertActions: some View {
-        Button(ImportLimitCopy.chooseAnotherFile) {
+        Button(ImportLimitCopy.chooseAnotherFile()) {
             limitFailure = nil
             // After the alert finishes dismissing, otherwise the picker will not present.
             Task { @MainActor in
@@ -430,7 +411,7 @@ struct ImportSheet: View {
             }
         }
         .keyboardShortcut(.defaultAction)
-        Button(ImportCopy.cancel, role: .cancel) {}
+        Button(ImportLimitCopy.cancel(), role: .cancel) {}
     }
 
     /// Full message at AXL: wrap, do not shrink, do not truncate.
@@ -448,7 +429,7 @@ struct ImportSheet: View {
     private func displayedFailureMessage(identifier: String) -> String {
         guard let failure = limitFailure ?? retainedLimitFailure,
               failure.accessibilityIdentifier == identifier else { return "" }
-        return failure.message
+        return failure.message()
     }
 
     private func adoptLimitFailureIfNeeded() {
@@ -568,7 +549,7 @@ private struct ImportEyebrow: View {
     }
 }
 
-/// Stamps `importErrorTooLarge`, `importErrorUnknownSize`, or `importErrorTooManyEntries` on the system alert, and
+/// Stamps `importErrorTooLarge` or `importErrorUnknownSize` on the system alert, and
 /// keeps the message labels wrapping at AXL instead of truncating.
 private struct ImportLimitAlertMarker: UIViewRepresentable {
     var failure: ImportLimitError?
@@ -600,7 +581,7 @@ private struct ImportLimitAlertMarker: UIViewRepresentable {
 
         func apply() {
             guard let failure else { return }
-            guard let alert = presentedAlert(title: failure.title) else {
+            guard let alert = presentedAlert(title: failure.title()) else {
                 scheduleRetry()
                 return
             }
