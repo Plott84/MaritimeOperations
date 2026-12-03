@@ -19,6 +19,7 @@ struct MainView: View {
     var onNewCraneEntry: () -> Void = {}
     var onNewROVEntry: () -> Void = {}
 
+    @State private var welcome = WelcomeViewModel()
     @State private var saveErrorMessage: String?
     @State private var editingEntry: DPEntry?
     @State private var showDPDaysSettings = false
@@ -96,6 +97,7 @@ struct MainView: View {
     private var compactColumn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                welcomeCard
                 HomeBookChip(books: books) { showHomeBookPicker = true }
                 primaryHeroBlock
                 if books.secondary != nil {
@@ -117,6 +119,7 @@ struct MainView: View {
     private var regularColumns: some View {
         HStack(alignment: .top, spacing: 0) {
             columnScroll {
+                welcomeCard
                 primaryHeroBlock
             }
             Rectangle()
@@ -165,6 +168,13 @@ struct MainView: View {
         .scrollsAboveFloatingTabBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// First launch only. Sits above the DP timer. Got it hides the card and does not start DP.
+    @ViewBuilder private var welcomeCard: some View {
+        if welcome.showsCard {
+            WelcomeCard { welcome.dismiss() }
+        }
     }
 
     /// Primary hero. DP keeps the timer, idle prefill, and DP days. No second action on that hero.

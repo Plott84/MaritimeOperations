@@ -4,6 +4,7 @@ extension XCUIApplication {
     /// Launch argument the app checks at startup (see LaunchEnvironment.swift in the app).
     static let resetStateArgument = "-UITestResetState"
     static let inMemoryStoreArgument = "-UITestInMemoryStore"
+    static let skipWelcomeArgument = "-MOSkipWelcome"
 
     /// Launches the app with an empty in-memory store, no running DP timer and no saved
     /// session defaults, in portrait. Every UI test starts here; tests that need data create it themselves.
@@ -14,7 +15,8 @@ extension XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         // Value "YES" so the flag never swallows the next argument in the defaults argument domain.
-        app.launchArguments = extraArguments + [resetStateArgument, "YES"]
+        // `-MOSkipWelcome` keeps the first-launch card off this empty launch.
+        app.launchArguments = extraArguments + [resetStateArgument, "YES", skipWelcomeArgument, "YES"]
         app.launch()
         return app
     }
