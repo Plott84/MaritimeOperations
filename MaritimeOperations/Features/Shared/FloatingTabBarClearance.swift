@@ -12,19 +12,20 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Lets this scroll view move its last row above the floating tab bar.
+    /// Shrinks this scroll view’s frame so it ends above the floating tab bar.
     ///
-    /// The root `safeAreaInset` is not scroll margin inside a navigation stack.
-    /// Writing `additionalSafeAreaInsets` on navigation controllers also left
-    /// the Depth value at y=788 (Mac, 0b08089, both content sizes). This margin
-    /// is applied on the scroll view and is the bar’s measured height, added
-    /// on top of the safe area the keyboard already grows. Until that height
-    /// is stored, a layout floor keeps the last row clear on the first frame.
+    /// Rows are clipped at the bar instead of drawn under the glass. A root
+    /// `safeAreaInset` does not reach scroll content inside a NavigationStack.
+    /// `contentMargins` left long content resting under the glass on Duo About,
+    /// so a midpoint tap on the last row could hit the tab bar. Padding shortens
+    /// the viewport by the bar’s measured height. Until that height is stored,
+    /// a layout floor keeps the last row clear on the first frame.
     func scrollsAboveFloatingTabBar() -> some View {
         modifier(FloatingTabBarScrollMargin())
     }
 }
 
+/// Shrinks the scroll view’s frame to end above the floating bar.
 private struct FloatingTabBarScrollMargin: ViewModifier {
     /// Floor used only while `floatingTabBarHeight` is still 0.
     /// 44 pt row + 6 pt vertical padding on each side + 6 pt bottom padding.
@@ -37,7 +38,9 @@ private struct FloatingTabBarScrollMargin: ViewModifier {
         barHeight > 0 ? barHeight : Self.minimumClearance
     }
 
+    /// Padding, not `contentMargins`: the viewport ends at the glass, so rows
+    /// are clipped there instead of drawn underneath it.
     func body(content: Content) -> some View {
-        content.contentMargins(.bottom, clearance, for: .scrollContent)
+        content.padding(.bottom, clearance)
     }
 }
