@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Name, version, disclaimer, and the Privacy and Support links.
+/// Name, version, disclaimer, and the Privacy policy and Support links.
 struct AboutView: View {
     private let model: AboutViewModel
 
@@ -14,11 +14,12 @@ struct AboutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     identityCard
-                    disclaimerCard
+                    disclaimerSection
                     yourDataSection
                     if model.showsPrivacyLink || model.showsSupportLink {
                         linksCard
                     }
+                    copyrightFooter
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -52,14 +53,21 @@ struct AboutView: View {
         }
     }
 
-    private var disclaimerCard: some View {
-        GlassCard {
-            Text(AboutCopy.disclaimer)
-                .font(.body)
+    private var disclaimerSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(AboutCopy.whatThisAppIsTitle)
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("about.disclaimer")
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("about.whatThisAppIs")
+            GlassCard {
+                Text(AboutCopy.disclaimer)
+                    .font(.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("about.disclaimer")
+            }
         }
     }
 
@@ -85,33 +93,60 @@ struct AboutView: View {
         GlassCard {
             VStack(alignment: .leading, spacing: 0) {
                 if model.showsPrivacyLink, let url = model.links.privacyURL {
-                    linkRow("Privacy", url: url, identifier: "about.privacy")
+                    linkRow(
+                        AboutCopy.privacyLinkTitle,
+                        systemImage: "hand.raised",
+                        url: url,
+                        identifier: "about.privacy"
+                    )
                 }
                 if model.showsPrivacyLink && model.showsSupportLink {
                     Rectangle()
                         .fill(AppTheme.border)
                         .frame(height: 1)
+                        .padding(.vertical, 8)
                         .accessibilityHidden(true)
                 }
                 if model.showsSupportLink, let url = model.links.supportURL {
-                    linkRow("Support", url: url, identifier: "about.support")
+                    linkRow(
+                        AboutCopy.supportLinkTitle,
+                        systemImage: "questionmark.circle",
+                        url: url,
+                        identifier: "about.support"
+                    )
                 }
             }
         }
     }
 
-    private func linkRow(_ title: String, url: URL, identifier: String) -> some View {
+    private var copyrightFooter: some View {
+        Text(AboutCopy.copyright)
+            .font(.footnote)
+            .foregroundStyle(AppTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("about.copyright")
+    }
+
+    private func linkRow(_ title: String, systemImage: String, url: URL, identifier: String) -> some View {
         Link(destination: url) {
-            HStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.teal)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(AppTheme.teal)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.up.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(AppTheme.teal)
                     .accessibilityHidden(true)
             }
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

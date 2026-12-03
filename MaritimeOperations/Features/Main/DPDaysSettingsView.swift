@@ -54,9 +54,11 @@ struct DPDaysSettingsView: View {
         } label: {
             GlassCard {
                 HStack(spacing: 12) {
-                    Text("About")
+                    Text(AboutCopy.settingsTitle)
                         .font(.headline)
                         .foregroundStyle(AppTheme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
