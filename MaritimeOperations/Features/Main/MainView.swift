@@ -13,6 +13,7 @@ struct MainView: View {
     @AppStorage(DPDaysSettings.certificateKey) private var certificateISO = ""
     @AppStorage("dp.oldHoursText") private var oldHoursText = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Bindable var session: ActiveDPSessionStore
     var onOpenRigMoves: () -> Void
     var onOpenBook: (LogBook) -> Void = { _ in }
@@ -27,6 +28,8 @@ struct MainView: View {
     @State private var didEditPrefill = false
     @State private var vesselDraft = ""
     @State private var classDraft: Int?
+    /// Measured caption height. Scroll content keeps this much extra room above the tab bar.
+    @State private var homeDisclaimerHeight: CGFloat = 0
 
     private var books: HomeBooks {
         HomeBooks.resolve(primaryRaw: homeBookRaw, secondaryRaw: homeBookSecondaryRaw)
@@ -57,7 +60,9 @@ struct MainView: View {
                     compactColumn
                 }
             }
+            homeDisclaimerFooter
         }
+        .onPreferenceChange(HomeDisclaimerHeightKey.self) { homeDisclaimerHeight = $0 }
         .navigationTitle("Main")
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
@@ -105,7 +110,7 @@ struct MainView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.bottom, 24 + homeDisclaimerHeight)
         }
         .scrollsAboveFloatingTabBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
@@ -139,6 +144,35 @@ struct MainView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// One caption for both size classes, sitting just above the floating tab bar.
+    /// The clear gap is the bar’s measured height. Scroll content adds the caption height on top of that.
+    private var homeDisclaimerFooter: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Text(AboutCopy.homeCaption)
+                .font(.footnote)
+                .foregroundStyle(AppTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(AppTheme.background)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: HomeDisclaimerHeightKey.self,
+                            value: proxy.size.height
+                        )
+                    }
+                }
+                .accessibilityIdentifier("home.disclaimerCaption")
+            Color.clear
+                .frame(height: tabBarHeight)
+                .accessibilityHidden(true)
+        }
+        .allowsHitTesting(false)
+    }
+
     private func columnScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -146,7 +180,7 @@ struct MainView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.bottom, 24 + homeDisclaimerHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollsAboveFloatingTabBar()
@@ -470,5 +504,12 @@ struct MainView: View {
             modelContext.delete(entry)
             saveErrorMessage = "Couldn’t save this DP session. Timer is still running — try Stop again."
         }
+    }
+}
+
+private struct HomeDisclaimerHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

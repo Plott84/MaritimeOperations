@@ -26,6 +26,8 @@ struct DPDaysSettingsView: View {
                             certificateSection
                         }
                     }
+
+                    aboutLink
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -44,6 +46,29 @@ struct DPDaysSettingsView: View {
                 Button("Done") { targetFocused = false }
             }
         }
+    }
+
+    private var aboutLink: some View {
+        NavigationLink {
+            AboutView()
+        } label: {
+            GlassCard {
+                HStack(spacing: 12) {
+                    Text("About")
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("about.open")
     }
 
     private var targetSection: some View {
