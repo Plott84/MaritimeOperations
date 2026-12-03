@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import SwiftData
+import XCTest
 @testable import MaritimeOperations
 
 /// Import: CSV/PDF parse, merge, replace scope, the size limit, and the gates that keep a bad file from writing.
@@ -525,7 +526,7 @@ struct ImportTests {
         #expect(text.contains("MB"))
     }
 
-    @Test func rejectedImportCopyInEnglishAndNorwegian() {
+    @Test func rejectedImportCopyInEnglishAndNorwegian() throws {
         let formatter = ImportLimitFormatting.byteCountFormatter()
         let justOverSize = formatter.string(fromByteCount: 5_000_001)
         let limitSize = formatter.string(fromByteCount: Int64(ImportLimits.maxFileBytes))
@@ -534,33 +535,24 @@ struct ImportTests {
         #expect(sixMegabytes != limitSize)
 
         let file = "Export.csv"
-        for identifier in ["en_US", "nb_NO"] {
-            let locale = Locale(identifier: identifier)
-            let justOver = ImportErrorCopy.tooLargeMessage(
-                byteCount: 5_000_001,
-                fileName: file,
-                formatter: formatter,
-                locale: locale
-            )
-            let overLimit = ImportErrorCopy.tooLargeMessage(
-                byteCount: 6_000_000,
-                fileName: file,
-                formatter: formatter,
-                locale: locale
-            )
-            let unknown = ImportErrorCopy.unknownSizeMessage(fileName: file, locale: locale)
-            let lead = ImportErrorCopy.lead(locale: locale)
-            #expect(justOver == "\(lead)\n\(file)\n\(ImportErrorCopy.justOverReason(locale: locale))")
-            #expect(overLimit == "\(lead)\n\(file)\n\(ImportErrorCopy.overLimitReason(locale: locale))")
-            #expect(unknown == "\(lead)\n\(file)\n\(ImportErrorCopy.unknownSizeReason(locale: locale))")
-            #expect(lead == rejectedLead(identifier))
-            #expect(ImportErrorCopy.justOverReason(locale: locale) == justOverReason(identifier))
-            #expect(ImportErrorCopy.overLimitReason(locale: locale) == overLimitReason(identifier))
-            #expect(ImportErrorCopy.unknownSizeReason(locale: locale) == unknownSizeReason(identifier))
-            #expect(ImportLimitCopy.tooLargeTitle(locale: locale) == tooLargeTitle(identifier))
-            #expect(ImportLimitCopy.unknownSizeTitle(locale: locale) == unknownSizeTitle(identifier))
-            #expect(ImportLimitCopy.chooseAnotherFile(locale: locale) == chooseAnotherFile(identifier))
-            #expect(ImportLimitCopy.cancel(locale: locale) == cancelTitle(identifier))
+        // `String(localized:locale:)` does not select the language table. Read each lproj.
+        for code in ["en", "en-US", "nb", "nb-NO"] {
+            let bundle = try localizedBundle(code)
+            let lead = String(localized: "import.error.rejected.lead", bundle: bundle)
+            let justOverText = String(localized: "import.error.tooLarge.justOver", bundle: bundle)
+            let overLimitText = String(localized: "import.error.tooLarge.overLimit", bundle: bundle)
+            let unknownText = String(localized: "import.error.unknownSize.reason", bundle: bundle)
+            #expect(lead == rejectedLead(code))
+            #expect(justOverText == justOverReason(code))
+            #expect(overLimitText == overLimitReason(code))
+            #expect(unknownText == unknownSizeReason(code))
+            #expect(String(localized: "import.error.tooLarge.title", bundle: bundle) == tooLargeTitle(code))
+            #expect(String(localized: "import.error.unknownSize.title", bundle: bundle) == unknownSizeTitle(code))
+            #expect(String(localized: "import.error.chooseAnotherFile", bundle: bundle) == chooseAnotherFile(code))
+            #expect(String(localized: "import.error.cancel", bundle: bundle) == cancelTitle(code))
+            #expect("\(lead)\n\(file)\n\(justOverText)" == "\(rejectedLead(code))\n\(file)\n\(justOverReason(code))")
+            #expect("\(lead)\n\(file)\n\(overLimitText)" == "\(rejectedLead(code))\n\(file)\n\(overLimitReason(code))")
+            #expect("\(lead)\n\(file)\n\(unknownText)" == "\(rejectedLead(code))\n\(file)\n\(unknownSizeReason(code))")
         }
     }
 
@@ -660,44 +652,55 @@ struct ImportTests {
         }
     }
 
-    private func rejectedLead(_ locale: String) -> String {
-        locale == "nb_NO"
+    /// `ImportStore` is an enum. `DPEntry` is a class in the app target, so this is the app bundle.
+    private func localizedBundle(_ code: String) throws -> Bundle {
+        let appBundle = Bundle(for: DPEntry.self)
+        let path = try XCTUnwrap(appBundle.path(forResource: code, ofType: "lproj"))
+        return try XCTUnwrap(Bundle(path: path))
+    }
+
+    private func isNorwegian(_ code: String) -> Bool {
+        code == "nb" || code == "nb-NO" || code == "nb_NO"
+    }
+
+    private func rejectedLead(_ code: String) -> String {
+        isNorwegian(code)
             ? "Ikke importert. Oppføringene dine er uendret."
             : "Not imported. Your entries are unchanged."
     }
 
-    private func justOverReason(_ locale: String) -> String {
-        locale == "nb_NO"
+    private func justOverReason(_ code: String) -> String {
+        isNorwegian(code)
             ? "Denne filen er så vidt over 5 MB."
             : "This file is just over 5 MB."
     }
 
-    private func overLimitReason(_ locale: String) -> String {
-        locale == "nb_NO"
+    private func overLimitReason(_ code: String) -> String {
+        isNorwegian(code)
             ? "Filen er over størrelsesgrensen"
             : "File is over the size limit"
     }
 
-    private func unknownSizeReason(_ locale: String) -> String {
-        locale == "nb_NO"
+    private func unknownSizeReason(_ code: String) -> String {
+        isNorwegian(code)
             ? "Kunne ikke lese filens størrelse"
             : "Couldn't read this file's size"
     }
 
-    private func tooLargeTitle(_ locale: String) -> String {
-        locale == "nb_NO" ? "Filen er for stor" : "File too large"
+    private func tooLargeTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Filen er for stor" : "File too large"
     }
 
-    private func unknownSizeTitle(_ locale: String) -> String {
-        locale == "nb_NO" ? "Kan ikke sjekke denne filen" : "Can't check this file"
+    private func unknownSizeTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Kan ikke sjekke denne filen" : "Can't check this file"
     }
 
-    private func chooseAnotherFile(_ locale: String) -> String {
-        locale == "nb_NO" ? "Velg en annen fil" : "Choose Another File"
+    private func chooseAnotherFile(_ code: String) -> String {
+        isNorwegian(code) ? "Velg en annen fil" : "Choose Another File"
     }
 
-    private func cancelTitle(_ locale: String) -> String {
-        locale == "nb_NO" ? "Avbryt" : "Cancel"
+    private func cancelTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Avbryt" : "Cancel"
     }
 
     /// Real bytes, so `.fileSizeKey` is the logical size and not a sparse-file quirk.
