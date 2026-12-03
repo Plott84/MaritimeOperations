@@ -27,7 +27,8 @@ struct WelcomeCard: View {
                 .accessibilityIdentifier(WelcomeCopy.gotItID)
             }
         }
-        .homeAccessibilityContainer(WelcomeCopy.cardID)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(WelcomeCopy.cardID)
     }
 
     @ViewBuilder private var header: some View {
