@@ -26,7 +26,6 @@ struct AboutView: View {
                 .padding(.bottom, 24)
             }
             .scrollsAboveFloatingTabBar()
-            .safeAreaPadding(.bottom, 24)
             .scrollEdgeEffectStyle(.hard, for: .top)
         }
         .navigationTitle("About")
