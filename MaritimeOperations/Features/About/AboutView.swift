@@ -13,9 +13,11 @@ struct AboutView: View {
     private static let standardHeaderTop: CGFloat = 8
     private static let tightHeaderTop: CGFloat = 0
     private static let sectionSpacing: CGFloat = 16
+    /// Space under the identity card in tight mode. Cards stay 8 pt apart; standard spacing stays 16.
+    private static let tightDisclaimerGap: CGFloat = 8
     private static let standardLinksGap: CGFloat = 16
-    /// 16 pt less than the section gap. With the 8 pt header cut, the combined trim is 24 pt.
-    private static let tightLinksGap: CGFloat = 0
+    /// Gap above Links in tight mode. Header 8 + under-header 8 + links 8 = 24 pt trim.
+    private static let tightLinksGap: CGFloat = 8
 
     init(model: AboutViewModel = AboutViewModel()) {
         self.model = model
@@ -33,6 +35,10 @@ struct AboutView: View {
         usesTightSpacing ? Self.tightHeaderTop : Self.standardHeaderTop
     }
 
+    private var disclaimerGap: CGFloat {
+        usesTightSpacing ? Self.tightDisclaimerGap : Self.sectionSpacing
+    }
+
     private var linksGap: CGFloat {
         usesTightSpacing ? Self.tightLinksGap : Self.standardLinksGap
     }
@@ -44,7 +50,7 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     identityCard
                     disclaimerSection
-                        .padding(.top, Self.sectionSpacing)
+                        .padding(.top, disclaimerGap)
                     yourDataSection
                         .padding(.top, Self.sectionSpacing)
                     if model.showsPrivacyLink || model.showsSupportLink {
