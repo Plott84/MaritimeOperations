@@ -4,27 +4,61 @@ import SwiftUI
 struct AboutView: View {
     private let model: AboutViewModel
 
+    /// Available height of the About scroll view. 0 until the first layout.
+    @State private var scrollHeight: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Short viewports, including iPhone portrait. Taller layouts keep the roomy spacing.
+    private static let compactHeightThreshold: CGFloat = 620
+    private static let standardHeaderTop: CGFloat = 8
+    private static let tightHeaderTop: CGFloat = 0
+    private static let sectionSpacing: CGFloat = 16
+    private static let standardLinksGap: CGFloat = 16
+    /// 16 pt less than the section gap. With the 8 pt header cut, the combined trim is 24 pt.
+    private static let tightLinksGap: CGFloat = 0
+
     init(model: AboutViewModel = AboutViewModel()) {
         self.model = model
+    }
+
+    /// Accessibility sizes keep the roomy spacing even on a short phone.
+    /// Height 0 means the scroll view has not been measured yet, so the roomy layout stays.
+    private var usesTightSpacing: Bool {
+        !dynamicTypeSize.isAccessibilitySize
+            && scrollHeight > 0
+            && scrollHeight < Self.compactHeightThreshold
+    }
+
+    private var headerTop: CGFloat {
+        usesTightSpacing ? Self.tightHeaderTop : Self.standardHeaderTop
+    }
+
+    private var linksGap: CGFloat {
+        usesTightSpacing ? Self.tightLinksGap : Self.standardLinksGap
     }
 
     var body: some View {
         ZStack {
             AppCanvas()
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
                     identityCard
                     disclaimerSection
+                        .padding(.top, Self.sectionSpacing)
                     yourDataSection
+                        .padding(.top, Self.sectionSpacing)
                     if model.showsPrivacyLink || model.showsSupportLink {
                         linksCard
+                            .padding(.top, linksGap)
                     }
                     copyrightFooter
+                        .padding(.top, Self.sectionSpacing)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, headerTop)
                 .padding(.bottom, 24)
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { scrollHeight = $0 }
             .scrollsAboveFloatingTabBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
         }
