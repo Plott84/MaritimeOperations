@@ -85,16 +85,7 @@ struct RootView: View {
         .environment(\.floatingTabBarHeight, tabBarHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom) {
-            FloatingTabBar(selection: $tab)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: FloatingTabBarHeightKey.self, value: proxy.size.height)
-                    }
-                }
-                .onPreferenceChange(FloatingTabBarHeightKey.self) { newHeight in
-                    guard newHeight > 0, abs(tabBarHeight - newHeight) > 0.5 else { return }
-                    tabBarHeight = newHeight
-                }
+            floatingTabBar
         }
         .preferredColorScheme(.dark)
         .tint(AppTheme.teal)
@@ -134,6 +125,16 @@ struct RootView: View {
                 importToast = nil
             }
         }
+    }
+
+    /// The bar’s own height, including the first layout. `onPreferenceChange` arrived
+    /// after About had already laid out with a 0 margin.
+    private var floatingTabBar: some View {
+        FloatingTabBar(selection: $tab)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
+                guard newHeight > 0, abs(tabBarHeight - newHeight) > 0.5 else { return }
+                tabBarHeight = newHeight
+            }
     }
 
     /// Files, AirDrop, or the share sheet opened an export. The sheet shows that file.

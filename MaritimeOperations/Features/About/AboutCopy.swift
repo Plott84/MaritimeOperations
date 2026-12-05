@@ -10,7 +10,10 @@ nonisolated enum AboutCopy {
 
     static let yourDataTitle = "Your data"
 
-    static let yourData = "Your entries stay on this iPhone. Nothing is sent to us, and there are no ads or tracking. The Port map loads Apple Maps."
+    /// First sentence of `yourData`. The welcome card reuses it.
+    static let entriesStayOnThisIPhone = "Your entries stay on this iPhone."
+
+    static let yourData = "\(entriesStayOnThisIPhone) Nothing is sent to us, and there are no ads or tracking. The Port map loads Apple Maps."
 
     static let privacyLinkTitle = "Privacy policy"
 

@@ -91,9 +91,9 @@ struct ExportView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 // Breathing room above sticky Share strip (safeAreaInset below).
+                // The strip already clears the tab bar. Bar padding here counted that clearance twice.
                 .padding(.bottom, 20)
             }
-            .scrollsAboveFloatingTabBar()
         }
         // Sticky Share / Print / Copy above the floating tab bar so the
         // full disclaimer always scrolls clear of the action strip.
