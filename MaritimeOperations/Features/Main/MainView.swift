@@ -102,6 +102,7 @@ struct MainView: View {
                     secondaryCard
                 }
                 activityCard
+                homeDisclaimer
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -134,9 +135,21 @@ struct MainView: View {
                     secondaryCard
                 }
                 activityCard
+                homeDisclaimer
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Last row of the scroll, under the last card. One caption per size class.
+    private var homeDisclaimer: some View {
+        Text(AboutCopy.homeCaption)
+            .font(.footnote)
+            .foregroundStyle(AppTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("home.disclaimerCaption")
     }
 
     private func columnScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
