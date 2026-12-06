@@ -32,31 +32,40 @@ final class DPLineCodesUITests: XCTestCase {
     }
 
     /// Rows below the fold of a short menu are not in the tree until that menu scrolls.
-    /// A drag between visible rows moves the menu. `swipeUp()` on its scroller does not.
+    /// Pass the row you actually need (for Anchor handling, the last row), not an earlier one.
     private func revealMenuItem(_ title: String, in app: XCUIApplication) {
         let item = app.buttons[title]
         if item.exists { return }
-        // None…SB is the open menu. On iPhone 17, OT is already in that tree.
-        guard app.buttons["SB"].waitForExistence(timeout: 5) else { return }
-        if item.exists { return }
+        guard app.buttons["SB"].waitForExistence(timeout: 5) else {
+            XCTFail("Activity menu did not open (no SB row)")
+            return
+        }
         var tries = 0
-        while !item.exists && tries < 4 {
+        while !item.exists && tries < 5 {
             dragActivityMenu(in: app)
+            _ = item.waitForExistence(timeout: 1)
             tries += 1
+        }
+        if !item.exists {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "UI tree: \(title) missing after drags"
+            tree.lifetime = .keepAlways
+            add(tree)
         }
     }
 
-    /// Drag SB up toward A. If A is not a target, drag from SB's center to None's center.
+    /// Drag from the lowest visible menu row up to the highest visible one.
     private func dragActivityMenu(in app: XCUIApplication) {
-        let sb = app.buttons["SB"]
-        let towardA = app.buttons["A"]
-        if towardA.exists {
-            sb.press(forDuration: 0.05, thenDragTo: towardA)
-        } else {
-            let start = sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let end = app.buttons["None"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
+        let rows = ["OT", "SB", "ROV", "PSV", "PL", "OL"]
+            .map { app.buttons[$0] }
+            .filter { $0.exists }
+        guard let low = rows.max(by: { $0.frame.minY < $1.frame.minY }),
+              let high = rows.min(by: { $0.frame.minY < $1.frame.minY }),
+              low.frame.minY - high.frame.minY > 40
+        else { return }
+        let start = low.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = high.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
     func testOTNeedsSpecifyThenSaves() throws {
@@ -121,6 +130,7 @@ final class DPLineCodesUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["My codes"].exists, "No My codes section header")
         XCTAssertFalse(app.buttons["AH – Anchor handling"].exists)
         let anchor = app.buttons["OT – Anchor handling"]
+        revealMenuItem("OT – Anchor handling", in: app)
         XCTAssertTrue(anchor.exists)
         XCTAssertGreaterThan(anchor.frame.minY, ot.frame.minY, "Anchor handling must be listed after OT")
         attachScreenshot(named: "Activity code menu, keyboard hidden")

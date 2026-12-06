@@ -41,23 +41,23 @@ final class ROVCraneLogUITests: XCTestCase {
         gradeI.tap()
 
         let classIII = app.buttons["rovClass_III"]
-        classIII.swipeUpUntilHittable(in: app)
+        classIII.scrollIntoView(in: app)
         classIII.tap()
         XCTAssertTrue(classIII.isSelected)
         XCTAssertTrue(app.staticTexts["Class III · Work-class"].exists)
 
         let inspection = app.buttons["rovJobType_inspection"]
-        inspection.swipeUpUntilHittable(in: app)
+        inspection.scrollIntoView(in: app)
         inspection.tap()
         XCTAssertTrue(inspection.isSelected)
 
         let piloting = app.buttons["rovTask_piloting"]
-        piloting.swipeUpUntilHittable(in: app)
+        piloting.scrollIntoView(in: app)
         piloting.tap()
         XCTAssertTrue(piloting.isSelected)
 
         let hours = app.textFields["rovPilotingHours"]
-        hours.swipeUpUntilHittable(in: app)
+        hours.scrollIntoView(in: app)
         hours.tap()
         hours.typeText("3.5")
         let dives = app.textFields["rovDives"]
@@ -67,7 +67,7 @@ final class ROVCraneLogUITests: XCTestCase {
 
         // Support site is optional and starts Not set.
         let support = app.buttons["rovSupportSitePicker"]
-        support.swipeUpUntilHittable(in: app)
+        support.scrollIntoView(in: app)
         XCTAssertEqual(support.value as? String, "Not set")
         support.tap()
         let onDP = app.buttons["Vessel on DP"]

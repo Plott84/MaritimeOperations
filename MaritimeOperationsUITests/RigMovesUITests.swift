@@ -95,4 +95,25 @@ extension XCUIElement {
             swipes += 1
         }
     }
+
+    /// Scrolls in small, momentum-free steps until the element sits in the clear content area:
+    /// below the nav bar and above the bottom edge. `isHittable` is true under the glass nav bar,
+    /// so the frame is checked as well.
+    func scrollIntoView(in app: XCUIApplication, maxSteps: Int = 10) {
+        let window = app.windows.firstMatch
+        for _ in 0..<maxSteps {
+            let w = window.frame
+            let navBottom = app.navigationBars.allElementsBoundByIndex
+                .filter { $0.exists && $0.isHittable }
+                .map { $0.frame.maxY }
+                .max() ?? 0
+            let top = max(navBottom, 80) + 8
+            let bottom = w.maxY - 40
+            if exists && isHittable && frame.minY >= top && frame.maxY <= bottom { return }
+            let scrollBack = exists && frame.minY < top
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollBack ? 0.40 : 0.65))
+            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollBack ? 0.60 : 0.45))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+    }
 }
