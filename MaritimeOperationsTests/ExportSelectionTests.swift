@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import MaritimeOperations
 
 /// Export tab: date-range filtering, DP isolation, zero-books share gate, empty range, disclaimer.
@@ -159,6 +160,36 @@ struct ExportSelectionTests {
         #expect(text.contains(ExportDisclaimer.text))
         #expect(text.contains(ExportDisclaimer.previewFooter))
         #expect(text.contains("DP ·"))
+    }
+
+    /// Locked slim footer. Share stays ~60% of the row, Print the rest, and the bar is the chrome plus the tab bar.
+    @Test func slimFooterMetricsMatchTheLockedSpec() {
+        #expect(ExportFooterMetrics.chromeHeight == 70)
+        #expect(ExportFooterMetrics.buttonHeight == 50)
+        #expect(ExportFooterMetrics.buttonHeight >= ExportFooterMetrics.minimumHitHeight)
+        #expect(ExportFooterMetrics.minimumHitHeight == 44)
+        #expect(ExportFooterMetrics.sidePadding == 16)
+        #expect(ExportFooterMetrics.topPadding == 12)
+        #expect(ExportFooterMetrics.bottomGap == 8)
+        #expect(ExportFooterMetrics.buttonGap == 8)
+        #expect(ExportFooterMetrics.fadeHeight == 16)
+        #expect(ExportFooterMetrics.cornerRadius == 16)
+        #expect(ExportFooterMetrics.disabledOpacity == 0.4)
+        #expect(ExportFooterMetrics.shareWidthFraction == 0.6)
+        #expect(ExportFooterMetrics.printWidthFraction == 0.4)
+        #expect(abs((ExportFooterMetrics.shareWidthFraction + ExportFooterMetrics.printWidthFraction) - 1) < 0.000_1)
+        #expect(ExportFooterMetrics.stacksButtons(accessibilitySize: false) == false)
+        #expect(ExportFooterMetrics.stacksButtons(accessibilitySize: true))
+        #expect(ExportCopyFeedback.announcement == "Summary copied")
+
+        let widths = ExportFooterMetrics.buttonWidths(rowWidth: 308)
+        #expect(abs(widths.share - 180) < 0.01)
+        #expect(abs(widths.print - 120) < 0.01)
+        #expect(abs((widths.share + widths.print) - 300) < 0.01)
+
+        #expect(ExportFooterMetrics.contentInset(tabBarHeight: 62) == 132)
+        #expect(ExportFooterMetrics.resolvedTabBarHeight(0) == ExportFooterMetrics.tabBarFallback)
+        #expect(ExportFooterMetrics.contentInset(tabBarHeight: 0) == 70 + ExportFooterMetrics.tabBarFallback)
     }
 }
 
