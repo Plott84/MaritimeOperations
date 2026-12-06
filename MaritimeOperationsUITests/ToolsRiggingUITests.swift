@@ -77,7 +77,7 @@ final class ToolsRiggingUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["rigging.amber"].exists)
         XCTAssertTrue(app.staticTexts["Aid, not authority."].exists)
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let used = app.descendants(matching: .any)["toolTile.rigging"]
         XCTAssertTrue(used.waitForExistence(timeout: 5))
         swipes = 0

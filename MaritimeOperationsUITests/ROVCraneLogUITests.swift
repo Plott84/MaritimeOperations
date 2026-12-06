@@ -86,7 +86,7 @@ final class ROVCraneLogUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["rovRowCount"].label, "1 entry")
 
         // Back on Log the ROV card counts it.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let card = app.descendants(matching: .any)["logBook_rov"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, "\(dec("3.5")) piloting hours, 1 entry")
@@ -169,7 +169,7 @@ final class ROVCraneLogUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("\(dec("4.5")) hours operated"), row.label)
         XCTAssertEqual(app.staticTexts["craneRowCount"].label, "1 entry")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let card = app.descendants(matching: .any)["logBook_crane"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, "\(dec("4.5")) hours operated, 1 entry")
@@ -263,7 +263,7 @@ final class ROVCraneLogUITests: XCTestCase {
         app.buttons["craneLiftWeightKeyboardDone"].tap()
         let liftBar = app.navigationBars["Lift weight"]
         XCTAssertTrue(liftBar.waitForExistence(timeout: 3))
-        liftBar.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         XCTAssertTrue(app.buttons["craneLiftWeight_other"].waitForNonExistence(timeout: 5))
 
         XCTAssertEqual(app.buttons["craneLiftWeight"].value as? String, "\(dec("12.5")) tonnes")
@@ -297,7 +297,7 @@ final class ROVCraneLogUITests: XCTestCase {
         app.buttons["craneSave"].tap()
         XCTAssertTrue(app.bookRow(containing: "QA Prefill Crane Ship").waitForExistence(timeout: 6))
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         app.openLogBook(.rov)
         app.buttons["navAddROVEntry"].tap()
         XCTAssertTrue(app.navigationBars["New ROV entry"].waitForExistence(timeout: 5))
@@ -407,7 +407,7 @@ final class ROVCraneLogUITests: XCTestCase {
         app.buttons["rovKeyboardDone"].tap()
         app.buttons["rovSave"].tap()
         XCTAssertTrue(app.staticTexts["rovRowCount"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
 
         app.openLogBook(.crane)
         app.buttons["navAddCraneEntry"].tap()
@@ -419,7 +419,7 @@ final class ROVCraneLogUITests: XCTestCase {
         app.buttons["craneKeyboardDone"].tap()
         app.buttons["craneSave"].tap()
         XCTAssertTrue(app.staticTexts["craneRowCount"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
 
         let dpCard = app.descendants(matching: .any)["logBook_dp"]
         XCTAssertTrue(dpCard.waitForExistence(timeout: 5))

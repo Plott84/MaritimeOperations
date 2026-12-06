@@ -62,7 +62,7 @@ final class AnchorHandlingLogUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["ahRowCount"].label, "1 row")
 
         // Back on the Log tab the book card counts it.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let card = app.descendants(matching: .any)["logBook_anchorHandling"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, "1 rig move")
