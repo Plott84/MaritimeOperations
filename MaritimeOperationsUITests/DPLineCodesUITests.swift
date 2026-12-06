@@ -32,46 +32,31 @@ final class DPLineCodesUITests: XCTestCase {
     }
 
     /// Rows below the fold of a short menu are not in the tree until that menu scrolls.
-    /// Swipes the menu, not the sheet behind it.
+    /// A drag between visible rows moves the menu. `swipeUp()` on its scroller does not.
     private func revealMenuItem(_ title: String, in app: XCUIApplication) {
         let item = app.buttons[title]
         if item.exists { return }
         // None…SB is the open menu. On iPhone 17, OT is already in that tree.
         guard app.buttons["SB"].waitForExistence(timeout: 5) else { return }
         if item.exists { return }
-        let scroller = activityMenuScroller(in: app)
         var tries = 0
         while !item.exists && tries < 4 {
-            scroller.swipeUp()
+            dragActivityMenu(in: app)
             tries += 1
         }
     }
 
-    /// The open activity menu. The sheet scroll view also holds the picker, so it is skipped.
-    private func activityMenuScroller(in app: XCUIApplication) -> XCUIElement {
-        let none = NSPredicate(format: "label == %@", "None")
-        if let collection = menuContainer(app.collectionViews.containing(none)) {
-            return collection
+    /// Drag SB up toward A. If A is not a target, drag from SB's center to None's center.
+    private func dragActivityMenu(in app: XCUIApplication) {
+        let sb = app.buttons["SB"]
+        let towardA = app.buttons["A"]
+        if towardA.exists {
+            sb.press(forDuration: 0.05, thenDragTo: towardA)
+        } else {
+            let start = sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = app.buttons["None"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
-        if let scroll = menuContainer(app.scrollViews.containing(none)) {
-            return scroll
-        }
-        let menu = app.menus.containing(none).firstMatch
-        if menu.exists, !menu.buttons["dpActivityCode"].exists {
-            return menu
-        }
-        let rows = app.buttons.matching(NSPredicate(format: "label == %@", "None"))
-        return rows.allElementsBoundByIndex.first { $0.identifier != "dpActivityCode" } ?? rows.firstMatch
-    }
-
-    private func menuContainer(_ query: XCUIElementQuery) -> XCUIElement? {
-        for index in 0..<query.count {
-            let element = query.element(boundBy: index)
-            if element.exists, !element.buttons["dpActivityCode"].exists {
-                return element
-            }
-        }
-        return nil
     }
 
     func testOTNeedsSpecifyThenSaves() throws {

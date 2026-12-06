@@ -29,7 +29,7 @@ final class ToolsCompassUITests: XCTestCase {
 
     func testGroupedToolsAndCompassError() throws {
         let app = XCUIApplication.launchedClean()
-        app.buttons["tab_tools"].tap()
+        app.selectTab("tab_tools")
 
         for kind in ["gyro", "catenary", "winch", "chainLocker", "craneHeel", "portUnlocode"] {
             XCTAssertTrue(app.descendants(matching: .any)["toolTile.\(kind)"].waitForExistence(timeout: 5), kind)

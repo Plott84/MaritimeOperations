@@ -42,11 +42,28 @@ enum LogBookID: String {
 }
 
 extension XCUIApplication {
+    /// Select a tab once the button can take the tap. A slow Duo launch ignores an early tap.
+    func selectTab(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = buttons[id]
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: tab)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [hittable], timeout: 8),
+            .completed,
+            "Tab \(id) was not hittable",
+            file: file,
+            line: line
+        )
+        tab.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: tab)
+        if XCTWaiter().wait(for: [selected], timeout: 3) != .completed {
+            tab.tap()
+            XCTAssertTrue(tab.isSelected, "Tab \(id) did not select", file: file, line: line)
+        }
+    }
+
     /// Entries tab → book. The tab identifier stays `tab_log`.
     func openLogBook(_ book: LogBookID, file: StaticString = #filePath, line: UInt = #line) {
-        let logTab = buttons["tab_log"]
-        XCTAssertTrue(logTab.waitForExistence(timeout: 8), "Log tab missing", file: file, line: line)
-        logTab.tap()
+        selectTab("tab_log", file: file, line: line)
         let card = descendants(matching: .any)["logBook_\(book.rawValue)"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "Book \(book.rawValue) missing on Log", file: file, line: line)
         // ROV and Crane sit below the fold on smaller phones and at large text sizes.
@@ -56,6 +73,13 @@ extension XCUIApplication {
             swipes += 1
         }
         card.tap()
+        let pushed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false OR hittable == false"),
+            object: card
+        )
+        if XCTWaiter().wait(for: [pushed], timeout: 3) != .completed {
+            card.tap()
+        }
     }
 
     /// An Anchor handling book row; its spoken label carries job type, rig, vessel, date and hours.

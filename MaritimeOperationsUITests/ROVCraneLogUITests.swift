@@ -12,7 +12,7 @@ final class ROVCraneLogUITests: XCTestCase {
     func testAddROVEntryShowsInLog() throws {
         let app = XCUIApplication.launchedClean()
 
-        app.buttons["tab_log"].tap()
+        app.selectTab("tab_log")
         XCTAssertTrue(app.descendants(matching: .any)["logBook_rov"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["logBook_crane"].exists)
 
