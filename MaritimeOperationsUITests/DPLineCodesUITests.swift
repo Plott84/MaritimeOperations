@@ -43,6 +43,14 @@ final class DPLineCodesUITests: XCTestCase {
         var tries = 0
         while !item.exists && tries < 5 {
             dragActivityMenu(in: app)
+            if !app.buttons["SB"].exists {
+                let tree = XCTAttachment(string: app.debugDescription)
+                tree.name = "UI tree: menu closed after scroll step"
+                tree.lifetime = .keepAlways
+                add(tree)
+                XCTFail("Activity menu closed while scrolling")
+                return
+            }
             _ = item.waitForExistence(timeout: 1)
             tries += 1
         }
@@ -54,18 +62,18 @@ final class DPLineCodesUITests: XCTestCase {
         }
     }
 
-    /// Drag from the lowest visible menu row up to the highest visible one.
+    /// Scroll the open activity menu's list. A plain swipe scrolls a UIMenu; press-drag-release selects a row.
     private func dragActivityMenu(in app: XCUIApplication) {
-        let rows = ["OT", "SB", "ROV", "PSV", "PL", "OL"]
-            .map { app.buttons[$0] }
-            .filter { $0.exists }
-        guard let low = rows.max(by: { $0.frame.minY < $1.frame.minY }),
-              let high = rows.min(by: { $0.frame.minY < $1.frame.minY }),
-              low.frame.minY - high.frame.minY > 40
-        else { return }
-        let start = low.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = high.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        let sb = app.buttons["SB"]
+        let containers: [XCUIElementQuery] = [app.collectionViews, app.scrollViews, app.tables]
+        for query in containers {
+            let list = query.containing(.button, identifier: "SB").firstMatch
+            if list.exists {
+                list.swipeUp(velocity: .slow)
+                return
+            }
+        }
+        if sb.exists { sb.swipeUp(velocity: .slow) }
     }
 
     func testOTNeedsSpecifyThenSaves() throws {
