@@ -31,6 +31,49 @@ final class DPLineCodesUITests: XCTestCase {
         }
     }
 
+    /// Rows below the fold of a short menu are not in the tree until that menu scrolls.
+    /// Swipes the menu, not the sheet behind it.
+    private func revealMenuItem(_ title: String, in app: XCUIApplication) {
+        let item = app.buttons[title]
+        if item.exists { return }
+        // None…SB is the open menu. On iPhone 17, OT is already in that tree.
+        guard app.buttons["SB"].waitForExistence(timeout: 5) else { return }
+        if item.exists { return }
+        let scroller = activityMenuScroller(in: app)
+        var tries = 0
+        while !item.exists && tries < 4 {
+            scroller.swipeUp()
+            tries += 1
+        }
+    }
+
+    /// The open activity menu. The sheet scroll view also holds the picker, so it is skipped.
+    private func activityMenuScroller(in app: XCUIApplication) -> XCUIElement {
+        let none = NSPredicate(format: "label == %@", "None")
+        if let collection = menuContainer(app.collectionViews.containing(none)) {
+            return collection
+        }
+        if let scroll = menuContainer(app.scrollViews.containing(none)) {
+            return scroll
+        }
+        let menu = app.menus.containing(none).firstMatch
+        if menu.exists, !menu.buttons["dpActivityCode"].exists {
+            return menu
+        }
+        let rows = app.buttons.matching(NSPredicate(format: "label == %@", "None"))
+        return rows.allElementsBoundByIndex.first { $0.identifier != "dpActivityCode" } ?? rows.firstMatch
+    }
+
+    private func menuContainer(_ query: XCUIElementQuery) -> XCUIElement? {
+        for index in 0..<query.count {
+            let element = query.element(boundBy: index)
+            if element.exists, !element.buttons["dpActivityCode"].exists {
+                return element
+            }
+        }
+        return nil
+    }
+
     func testOTNeedsSpecifyThenSaves() throws {
         let app = XCUIApplication.launchedClean()
         openAdd(app)
@@ -45,6 +88,7 @@ final class DPLineCodesUITests: XCTestCase {
         reveal(picker, in: app)
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
         picker.tap()
+        revealMenuItem("OT", in: app)
         let ot = app.buttons["OT"]
         XCTAssertTrue(ot.waitForExistence(timeout: 5))
         ot.tap()
@@ -82,6 +126,7 @@ final class DPLineCodesUITests: XCTestCase {
         let picker = app.buttons["dpActivityCode"]
         reveal(picker, in: app)
         picker.tap()
+        revealMenuItem("OT", in: app)
 
         let ot = app.buttons["OT"]
         XCTAssertTrue(ot.waitForExistence(timeout: 5))
