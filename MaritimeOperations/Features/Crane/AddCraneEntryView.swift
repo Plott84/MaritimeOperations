@@ -99,7 +99,7 @@ struct AddCraneEntryView: View {
             }
             .navigationTitle(existing == nil ? "New crane entry" : "Edit crane entry")
             .navigationBarTitleDisplayMode(.inline)
-            .systemGlassNavigation()
+            .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

@@ -13,6 +13,16 @@ final class ToolsCompassUITests: XCTestCase {
         add(a)
     }
 
+    /// Duo draws Back outside the navigation bar. Other iPhones keep it in the bar.
+    private func tapNavigationBack(_ app: XCUIApplication) {
+        let back = app.buttons["BackButton"]
+        if back.exists {
+            back.tap()
+        } else {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
     private func type(_ app: XCUIApplication, _ id: String, _ text: String, clear: Bool = true) {
         let f = app.textFields[id]
         XCTAssertTrue(f.waitForExistence(timeout: 3))
@@ -84,7 +94,7 @@ final class ToolsCompassUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Aid, not authority."].exists)
         snap(app, "04-compass-filled-result")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tapNavigationBack(app)
         let status = app.descendants(matching: .any)["toolTile.gyro"]
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         sleep(1)
@@ -108,7 +118,7 @@ final class ToolsCompassUITests: XCTestCase {
         sleep(1)
         snap(app, "06-compass-polar")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tapNavigationBack(app)
         XCTAssertTrue(app.descendants(matching: .any)["toolTile.gyro"].waitForExistence(timeout: 5))
         app.descendants(matching: .any)["toolTile.gyro"].tap()
         XCTAssertTrue(app.navigationBars["Gyro & Compass"].waitForExistence(timeout: 5))
