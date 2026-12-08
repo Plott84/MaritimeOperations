@@ -24,22 +24,23 @@ struct TabChrome<Content: View>: View {
     }
 
     var body: some View {
-        // Ignore the trailing safe area on this container, not on a child of the
-        // safe-area overlay. Otherwise the overlay stays 382 pt wide and the
-        // window x of the pill never reaches the strip.
-        ZStack(alignment: railEdge) {
-            chrome
-            if layout == .rail {
-                PositionedTabRail(selection: $selection, snapshot: insets)
+        // The NavigationStack stays in the normal safe area. The rail is a
+        // sibling overlay: only that layer ignores the trailing inset, and
+        // only the pill is in the overlay (no full-size hit target).
+        chrome
+            .background {
+                ChromeInsetProbe { incoming in
+                    guard incoming != insets else { return }
+                    insets = incoming
+                }
             }
-        }
-        .ignoresSafeArea(edges: .trailing)
-        .background {
-            ChromeInsetProbe { incoming in
-                guard incoming != insets else { return }
-                insets = incoming
+            .overlay(alignment: railEdge) {
+                if layout == .rail {
+                    PositionedTabRail(selection: $selection, snapshot: insets)
+                        .fixedSize()
+                        .ignoresSafeArea(edges: .trailing)
+                }
             }
-        }
             #if DEBUG
             .overlay(alignment: .topLeading) {
                 if LaunchEnvironment.showsInsetOverlay, insets.container.width > 0 {

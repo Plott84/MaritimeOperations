@@ -45,14 +45,16 @@ struct PositionedTabRail: View {
     }
 
     var body: some View {
-        // Only as wide as the pill. TabChrome pins this to the screen’s trailing
-        // edge (the container ignores the trailing safe area) and this margin
+        // Pill-sized. TabChrome aligns this to the screen’s trailing edge
+        // (the overlay ignores only the trailing safe area) and this margin
         // centres the 64 pt pill in the strip: (inset − 64) / 2.
+        // The gap above the pill does not take taps, so the toolbar stays reachable.
         VStack(spacing: 0) {
             Color.clear
                 .frame(width: TabRailMetrics.width, height: topGap)
                 .allowsHitTesting(false)
             rail
+                .allowsHitTesting(true)
         }
         .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
         .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
