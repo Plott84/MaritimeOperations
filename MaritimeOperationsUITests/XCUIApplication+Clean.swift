@@ -43,6 +43,7 @@ enum LogBookID: String {
 
 extension XCUIApplication {
     /// Select a tab once the button can take the tap. A slow Duo launch ignores an early tap.
+    /// The right rail uses the same `tab_*` identifiers as the bottom bar.
     func selectTab(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let tab = buttons[id]
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: tab)

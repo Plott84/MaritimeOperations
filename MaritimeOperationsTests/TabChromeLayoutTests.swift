@@ -71,7 +71,7 @@ struct TabChromeLayoutTests {
             trailingOnRight: true
         )
         #expect(frame.scrolls)
-        #expect(frame.y == 47 + 16)
+        #expect(abs(frame.y - (47 + 16)) < 0.001)
         #expect(frame.y >= 47)
         let bandHeight: CGFloat = 220 - 21 - 16 - (47 + 16)
         #expect(abs(frame.viewportHeight - bandHeight) < 0.001)

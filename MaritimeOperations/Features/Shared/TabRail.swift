@@ -6,6 +6,9 @@ struct PositionedTabRail: View {
     @Binding var selection: AppTab
     var snapshot: ChromeInsetSnapshot
 
+    /// Ideal pill height. The first layout replaces the 56 pt estimate.
+    @State private var railHeight = PositionedTabRail.estimatedHeight
+
     /// Centring band in the overlay’s coordinates. The pill is centred inside it
     /// and scrolls when the items are taller than the band.
     private var band: TabRailBand {
@@ -22,23 +25,61 @@ struct PositionedTabRail: View {
     private var localX: CGFloat { band.x - snapshot.originX }
     private var localY: CGFloat { band.y - snapshot.originY }
 
+    /// The pill is shorter than the band on a normal phone, so only that pill
+    /// takes hits. A full-band frame sat on the trailing nav button.
+    private var overflows: Bool { band.height > 1 && railHeight > band.height }
+
+    private var topGap: CGFloat {
+        let spare = overflows ? 0 : max(0, band.height - railHeight)
+        return max(localY, 0) + spare / 2
+    }
+
     var body: some View {
-        // The overlay fills the scene so hits in the trailing strip land here.
-        // `contentShape` keeps every other point on the column underneath.
-        ZStack(alignment: .topLeading) {
-            TabRail(selection: $selection)
-                .frame(width: TabRailMetrics.width, height: band.height, alignment: .center)
-                .offset(x: localX, y: localY)
+        // Laid out in the strip. A centred max-frame plus `offset` added the
+        // window’s leftover space on top of `localX` and drew the pill past
+        // the screen edge. Clear gaps take no hits, so the trailing nav button
+        // and the column’s scroll gestures stay reachable.
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: topGap)
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+            HStack(spacing: 0) {
+                Color.clear
+                    .frame(width: max(localX, 0))
+                    .allowsHitTesting(false)
+                rail
+                    .layoutPriority(1)
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .allowsHitTesting(false)
+            }
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(RailHitShape(rect: CGRect(
-            x: localX,
-            y: localY,
-            width: TabRailMetrics.width,
-            height: band.height
-        )))
-        .ignoresSafeArea(edges: .trailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilitySortPriority(0)
+    }
+
+    private var rail: some View {
+        TabRail(selection: $selection)
+            .frame(width: TabRailMetrics.width, height: overflows ? max(band.height, 1) : nil, alignment: .top)
+            .fixedSize(horizontal: false, vertical: !overflows)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
+                // Ignore the clamped scrollport, or a proposal that is the whole window.
+                guard !overflows else { return }
+                guard newHeight > 1, newHeight < 800, abs(newHeight - railHeight) > 0.5 else { return }
+                railHeight = newHeight
+            }
+    }
+
+    /// Four items at the 56 pt floor, 8 pt gaps, plus the pill’s vertical padding.
+    private static var estimatedHeight: CGFloat {
+        let count = CGFloat(AppTab.allCases.count)
+        return count * TabRailMetrics.minimumHitHeight
+            + max(0, count - 1) * TabRailMetrics.itemSpacing
+            + TabRailMetrics.paddingVertical * 2
     }
 }
 
@@ -142,15 +183,6 @@ private struct TabRailItem: View {
                 .frame(width: 1, height: 1)
                 .allowsHitTesting(false)
         }
-    }
-}
-
-/// Hit-tests only the rail rect, including the part that sits in the trailing strip.
-private nonisolated struct RailHitShape: Shape {
-    var rect: CGRect
-
-    func path(in _: CGRect) -> Path {
-        Path(rect)
     }
 }
 
