@@ -87,6 +87,29 @@ final class RigMovesUITests: XCTestCase {
 }
 
 extension XCUIElement {
+    /// Tap, then wait until this field has keyboard focus, so the next keys are not
+    /// delivered to whichever field was focused before.
+    func tapAndWaitForKeyboardFocus(
+        timeout: TimeInterval = 4,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        tap()
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasFocus == true"),
+            object: self
+        )
+        if XCTWaiter().wait(for: [focused], timeout: timeout) == .completed { return }
+        tap()
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [focused], timeout: timeout),
+            .completed,
+            "\(self) did not take keyboard focus",
+            file: file,
+            line: line
+        )
+    }
+
     /// Scrolls the app up until this element can be tapped (form cards below the fold).
     func swipeUpUntilHittable(in app: XCUIApplication, maxSwipes: Int = 6) {
         var swipes = 0

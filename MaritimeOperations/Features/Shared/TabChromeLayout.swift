@@ -39,6 +39,8 @@ nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
     var originY: CGFloat
     /// False when layout direction puts the trailing edge on the left.
     var trailingOnRight: Bool
+    /// Window y of the navigation bar’s bottom edge. Zero when no bar is showing.
+    var toolbarBottom: CGFloat
 
     static let unknown = ChromeInsetSnapshot(
         container: .zero,
@@ -48,7 +50,8 @@ nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
         trailing: 0,
         originX: 0,
         originY: 0,
-        trailingOnRight: true
+        trailingOnRight: true,
+        toolbarBottom: 0
     )
 }
 
@@ -74,9 +77,9 @@ nonisolated enum TabRailMetrics {
 
 /// The vertical band the rail is centred in, in window coordinates.
 nonisolated struct TabRailBand: Equatable {
-    /// Leading edge of the 64 pt rail.
+    /// Leading edge of the 64 pt rail, in window coordinates.
     var x: CGFloat
-    /// Top of the band: top inset + 16, or the top inset when that band is empty.
+    /// Top of the band. At least 16 pt below the top inset, and below a toolbar when one is passed.
     var y: CGFloat
     var height: CGFloat
 }
@@ -93,31 +96,33 @@ nonisolated struct TabRailFrame: Equatable {
 
 nonisolated enum TabRailPlacement {
     /// Band from (top inset + 16) to (bottom edge − bottom inset − 16).
-    /// The rail is centred in it and never starts above the top inset.
-    /// A band that the insets have consumed falls back to the open span
-    /// between the top and bottom insets.
+    /// `minimumTop` drops the band below a toolbar row. The rail is centred in
+    /// the band and never starts above the top inset. A band the insets have
+    /// consumed falls back to the open span under that top edge.
     static func band(
         containerWidth: CGFloat,
         containerHeight: CGFloat,
         top: CGFloat,
         bottom: CGFloat,
         trailing: CGFloat,
-        trailingOnRight: Bool
+        trailingOnRight: Bool,
+        minimumTop: CGFloat? = nil
     ) -> TabRailBand {
         let centerX = trailingOnRight
             ? containerWidth - trailing / 2
             : trailing / 2
         let x = centerX - TabRailMetrics.width / 2
-        let bandTop = top + TabRailMetrics.verticalMargin
+        let bandTop = max(top + TabRailMetrics.verticalMargin, minimumTop ?? 0)
         let bandBottom = containerHeight - bottom - TabRailMetrics.verticalMargin
         let bandHeight = bandBottom - bandTop
         if bandHeight > 0 {
             return TabRailBand(x: x, y: max(bandTop, top), height: bandHeight)
         }
+        let fallbackTop = max(top, minimumTop ?? top)
         return TabRailBand(
             x: x,
-            y: top,
-            height: max(0, containerHeight - bottom - top)
+            y: fallbackTop,
+            height: max(0, containerHeight - bottom - fallbackTop)
         )
     }
 

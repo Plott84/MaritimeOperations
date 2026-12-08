@@ -65,6 +65,12 @@ struct TabChrome<Content: View>: View {
         .accessibilitySortPriority(1)
     }
 
+    /// Safe column width: the window minus the trailing strip. Nil until the rail is up.
+    private var railColumnWidth: CGFloat? {
+        guard layout == .rail, insets.container.width > 0 else { return nil }
+        return max(0, insets.container.width - insets.leading - insets.trailing)
+    }
+
     private var column: some View {
         content()
             .environment(\.floatingTabBarHeight, tabBarHeight)
@@ -73,7 +79,8 @@ struct TabChrome<Content: View>: View {
                 .trailing,
                 layout == .rail ? TabRailPlacement.contentOverlap(trailing: insets.trailing) : 0
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: railColumnWidth ?? .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     #if DEBUG
@@ -151,8 +158,33 @@ private struct ChromeInsetProbe: UIViewRepresentable {
                 trailing: trailingOnRight ? raw.right : raw.left,
                 originX: frame.origin.x,
                 originY: frame.origin.y,
-                trailingOnRight: trailingOnRight
+                trailingOnRight: trailingOnRight,
+                toolbarBottom: toolbarBottom(in: window)
             )
+        }
+
+        /// Bottom of the top navigation bar, in window coordinates. The rail’s
+        /// band starts 16 pt below this so a trailing toolbar button stays clear.
+        private static func toolbarBottom(in window: UIWindow) -> CGFloat {
+            let bars = navigationBars(in: window).compactMap { bar -> CGRect? in
+                guard !bar.isHidden, bar.alpha > 0.01, bar.bounds.height > 20 else { return nil }
+                let frame = bar.convert(bar.bounds, to: window)
+                guard frame.maxY > 0, frame.minY < window.bounds.height * 0.5 else { return nil }
+                return frame
+            }
+            guard let frame = bars.min(by: { $0.minY < $1.minY }) else { return 0 }
+            return (frame.maxY * 2).rounded() / 2
+        }
+
+        private static func navigationBars(in view: UIView) -> [UINavigationBar] {
+            var bars: [UINavigationBar] = []
+            if let bar = view as? UINavigationBar {
+                bars.append(bar)
+            }
+            for child in view.subviews {
+                bars.append(contentsOf: navigationBars(in: child))
+            }
+            return bars
         }
     }
 }

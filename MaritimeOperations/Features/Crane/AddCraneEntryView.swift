@@ -75,28 +75,26 @@ struct AddCraneEntryView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppCanvas()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        LogFormBookHeader(book: .crane)
-                        if let fieldError {
-                            Text(fieldError)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(AppTheme.danger)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("craneFieldError")
-                        }
-                        LogWhenCard(start: $start, end: $end, idPrefix: "crane")
-                        jobCard
-                        liftsCard
-                        conditionsCard
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    LogFormBookHeader(book: .crane)
+                    if let fieldError {
+                        Text(fieldError)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(AppTheme.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("craneFieldError")
                     }
-                    .padding(16)
-                    .padding(.bottom, 24)
+                    LogWhenCard(start: $start, end: $end, idPrefix: "crane")
+                    jobCard
+                    liftsCard
+                    conditionsCard
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .padding(16)
+                .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .background { AppCanvas() }
             .navigationTitle(existing == nil ? "New crane entry" : "Edit crane entry")
             .navigationBarTitleDisplayMode(.inline)
             .pinnedEntrySheetNavigation()

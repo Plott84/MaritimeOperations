@@ -9,16 +9,21 @@ struct PositionedTabRail: View {
     /// Ideal pill height. The first layout replaces the 56 pt estimate.
     @State private var railHeight = PositionedTabRail.estimatedHeight
 
-    /// Centring band in the overlay’s coordinates. The pill is centred inside it
-    /// and scrolls when the items are taller than the band.
+    /// Centring band in window coordinates. The pill is centred inside it
+    /// and scrolls when the items are taller than the band. The top of the
+    /// band is 16 pt below the navigation bar when one is showing.
     private var band: TabRailBand {
-        TabRailPlacement.band(
+        let belowToolbar = snapshot.toolbarBottom > snapshot.top
+            ? snapshot.toolbarBottom + TabRailMetrics.verticalMargin
+            : nil
+        return TabRailPlacement.band(
             containerWidth: snapshot.container.width,
             containerHeight: snapshot.container.height,
             top: snapshot.top,
             bottom: snapshot.bottom,
             trailing: snapshot.trailing,
-            trailingOnRight: snapshot.trailingOnRight
+            trailingOnRight: snapshot.trailingOnRight,
+            minimumTop: belowToolbar
         )
     }
 
@@ -35,14 +40,14 @@ struct PositionedTabRail: View {
     }
 
     var body: some View {
-        // Laid out in the strip. A centred max-frame plus `offset` added the
-        // window’s leftover space on top of `localX` and drew the pill past
-        // the screen edge. Clear gaps take no hits, so the trailing nav button
-        // and the column’s scroll gestures stay reachable.
-        VStack(spacing: 0) {
+        // Full-window coordinates. Without ignoring the trailing safe area the
+        // row is proposed only the safe width, the 392 pt spacer overflows, and
+        // the centred stack shifts the pill left by about half that overflow.
+        // Clear gaps take no hits, so toolbar buttons and scroll gestures pass through.
+        VStack(alignment: .leading, spacing: 0) {
             Color.clear
                 .frame(height: topGap)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .allowsHitTesting(false)
             HStack(spacing: 0) {
                 Color.clear
@@ -59,6 +64,7 @@ struct PositionedTabRail: View {
                 .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea(edges: .trailing)
         .accessibilitySortPriority(0)
     }
 

@@ -37,6 +37,36 @@ struct TabChromeLayoutTests {
         #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 100) == .bottomBar)
     }
 
+    @Test func foldedDuoWindowCentresTheRailInTheTrailingStrip() {
+        let band = TabRailPlacement.band(
+            containerWidth: 466,
+            containerHeight: 678,
+            top: 54,
+            bottom: 21,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        let expectedX = 466 - 84 / 2 - TabRailMetrics.width / 2
+        #expect(abs(band.x - expectedX) < 0.001)
+        #expect(abs(expectedX - 392) < 0.001)
+        #expect(abs((expectedX + TabRailMetrics.width) - 456) < 0.001)
+    }
+
+    @Test func bandStartsBelowTheToolbarRow() {
+        let band = TabRailPlacement.band(
+            containerWidth: 466,
+            containerHeight: 678,
+            top: 54,
+            bottom: 21,
+            trailing: 84,
+            trailingOnRight: true,
+            minimumTop: 120
+        )
+        #expect(band.y == 120)
+        #expect(band.y >= 54 + 16)
+        #expect(abs(band.x - (466 - 84 / 2 - 32)) < 0.001)
+    }
+
     @Test func railIsCentredInTheReportedTrailingInset() {
         let frame = TabRailPlacement.frame(
             containerWidth: 420,
