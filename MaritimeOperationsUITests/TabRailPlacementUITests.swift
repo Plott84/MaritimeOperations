@@ -25,6 +25,38 @@ final class TabRailPlacementUITests: XCTestCase {
         )
     }
 
+    /// Back and + sit in the trailing strip on the Crane book. The rail must
+    /// start below them, so both stay hittable and clear of every tab button.
+    func testCraneStripToolbarClearsTheRail() throws {
+        let app = XCUIApplication.launchedClean()
+        let window = app.windows.firstMatch.frame
+        guard Self.isSideRail(app), abs(window.width - 466) < 2 else {
+            throw XCTSkip("Not the folded 466 pt Duo outer screen.")
+        }
+        app.openLogBook(.crane)
+        let bar = app.navigationBars["Crane"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 8))
+        let add = app.buttons["navAddCraneEntry"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let back = bar.buttons.matching(NSPredicate(format: "identifier != %@", "navAddCraneEntry")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 3), "Crane back button missing")
+        XCTAssertTrue(add.isHittable, "New crane entry is covered. frame \(add.frame)")
+        XCTAssertTrue(back.isHittable, "Back is covered. frame \(back.frame)")
+        for identifier in ["tab_main", "tab_log", "tab_tools", "tab_export"] {
+            let tab = app.buttons[identifier]
+            XCTAssertTrue(tab.exists, identifier)
+            XCTAssertFalse(
+                add.frame.intersects(tab.frame),
+                "\(identifier) \(tab.frame) overlaps New crane entry \(add.frame)"
+            )
+            XCTAssertFalse(
+                back.frame.intersects(tab.frame),
+                "\(identifier) \(tab.frame) overlaps Back \(back.frame)"
+            )
+        }
+        XCTAssertEqual(app.buttons["tab_main"].frame.midX, window.width - 42, accuracy: 2)
+    }
+
     /// Tab buttons stacked in a narrow column, not spread along the bottom bar.
     private static func isSideRail(_ app: XCUIApplication) -> Bool {
         let frames = ["tab_main", "tab_log", "tab_tools", "tab_export"].compactMap { id -> CGRect? in

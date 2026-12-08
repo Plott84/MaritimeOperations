@@ -52,6 +52,20 @@ struct TabChromeLayoutTests {
         #expect(abs((expectedX + TabRailMetrics.width) - 456) < 0.001)
     }
 
+    @Test func pillStartsBelowTrailingStripControls() {
+        #expect(TabRailMetrics.stripControlClearance == 8)
+        #expect(TabRailPlacement.stripClearanceTop(lowestMaxY: 0) == 0)
+        #expect(TabRailPlacement.stripClearanceTop(lowestMaxY: 276) == 284)
+        // Main: centred top already clears a high control, so the pill stays put.
+        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 0) == 233)
+        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 90) == 233)
+        // Crane book: plus maxY 276, so the pill starts at 284 (Pixel’s 285).
+        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 284) == 284)
+        #expect(TabRailPlacement.isInTrailingStrip(minX: 399, containerWidth: 466, trailing: 84))
+        #expect(TabRailPlacement.isInTrailingStrip(minX: 405, containerWidth: 466, trailing: 84))
+        #expect(!TabRailPlacement.isInTrailingStrip(minX: 300, containerWidth: 466, trailing: 84))
+    }
+
     @Test func bandStartsBelowTheToolbarRow() {
         let band = TabRailPlacement.band(
             containerWidth: 466,

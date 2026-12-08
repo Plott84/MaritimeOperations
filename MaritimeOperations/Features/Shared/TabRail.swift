@@ -1,6 +1,24 @@
 import SwiftUI
 import UIKit
 
+/// Marks the rail’s UIKit subtree so the strip probe does not treat tab buttons as toolbar items.
+struct RailStripMarker: UIViewRepresentable {
+    static let tag = 0x524C_3152
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.tag = Self.tag
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        uiView.tag = Self.tag
+    }
+}
+
 /// Vertical tab pill drawn into the trailing unsafe strip.
 struct PositionedTabRail: View {
     @Binding var selection: AppTab
@@ -39,9 +57,14 @@ struct PositionedTabRail: View {
     /// takes hits. A full-band frame sat on the trailing nav button.
     private var overflows: Bool { band.height > 1 && railHeight > band.height }
 
+    /// Centred in the band, then dropped so the pill starts at least 8 pt below
+    /// every bar button iOS has drawn in the trailing strip.
     private var topGap: CGFloat {
         let spare = overflows ? 0 : max(0, band.height - railHeight)
-        return max(localY, 0) + spare / 2
+        let centered = max(localY, 0) + spare / 2
+        let clearance = TabRailPlacement.stripClearanceTop(lowestMaxY: snapshot.stripControlsBottom)
+        let clearanceLocal = clearance > 0 ? clearance - snapshot.originY : 0
+        return TabRailPlacement.pillTop(centeredTop: centered, clearanceTop: clearanceLocal)
     }
 
     var body: some View {
@@ -55,6 +78,7 @@ struct PositionedTabRail: View {
                 .allowsHitTesting(false)
             rail
                 .allowsHitTesting(true)
+                .background(RailStripMarker())
         }
         .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
         .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
