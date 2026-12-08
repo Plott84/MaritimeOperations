@@ -27,8 +27,13 @@ struct PositionedTabRail: View {
         )
     }
 
-    private var localX: CGFloat { band.x - snapshot.originX }
     private var localY: CGFloat { band.y - snapshot.originY }
+
+    /// (trailing inset − rail width) / 2. On a 466 pt window with an 84 pt strip this is 10,
+    /// so the pill runs from x 392 to 456 and its centre is at 424.
+    private var stripMargin: CGFloat {
+        max(0, (snapshot.trailing - TabRailMetrics.width) / 2)
+    }
 
     /// The pill is shorter than the band on a normal phone, so only that pill
     /// takes hits. A full-band frame sat on the trailing nav button.
@@ -40,31 +45,17 @@ struct PositionedTabRail: View {
     }
 
     var body: some View {
-        // Full-window coordinates. Without ignoring the trailing safe area the
-        // row is proposed only the safe width, the 392 pt spacer overflows, and
-        // the centred stack shifts the pill left by about half that overflow.
-        // Clear gaps take no hits, so toolbar buttons and scroll gestures pass through.
-        VStack(alignment: .leading, spacing: 0) {
+        // Only as wide as the pill. TabChrome pins this to the screen’s trailing
+        // edge (the container ignores the trailing safe area) and this margin
+        // centres the 64 pt pill in the strip: (inset − 64) / 2.
+        VStack(spacing: 0) {
             Color.clear
-                .frame(height: topGap)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: TabRailMetrics.width, height: topGap)
                 .allowsHitTesting(false)
-            HStack(spacing: 0) {
-                Color.clear
-                    .frame(width: max(localX, 0))
-                    .allowsHitTesting(false)
-                rail
-                    .layoutPriority(1)
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .allowsHitTesting(false)
-            }
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
+            rail
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .ignoresSafeArea(edges: .trailing)
+        .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
+        .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
         .accessibilitySortPriority(0)
     }
 

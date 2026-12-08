@@ -160,7 +160,7 @@ final class ROVCraneLogUITests: XCTestCase {
         // The keyboard covers this tile on the short outer screen. Dismiss it,
         // scroll the field clear, then wait until it actually has focus.
         wave.swipeUpUntilHittable(in: app)
-        wave.tapAndWaitForKeyboardFocus()
+        wave.tapAndWaitForKeyboardFocus(in: app)
         wave.typeText("1.8")
         app.buttons["craneKeyboardDone"].tap()
 

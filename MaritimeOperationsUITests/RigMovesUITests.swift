@@ -89,25 +89,48 @@ final class RigMovesUITests: XCTestCase {
 extension XCUIElement {
     /// Tap, then wait until this field has keyboard focus, so the next keys are not
     /// delivered to whichever field was focused before.
+    /// Each wait builds a new expectation: XCTest rejects waiting on the same one twice.
     func tapAndWaitForKeyboardFocus(
+        in app: XCUIApplication,
         timeout: TimeInterval = 4,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        func waitForFocus(seconds: TimeInterval) -> Bool {
+            let expectation = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "hasFocus == true"),
+                object: self
+            )
+            return XCTWaiter().wait(for: [expectation], timeout: seconds) == .completed
+        }
+
+        if !isHittable {
+            dismissKeyboardIfNeeded(in: app)
+            swipeUpUntilHittable(in: app)
+        }
+        if isHittable { tap() }
+        if waitForFocus(seconds: timeout) { return }
+
+        dismissKeyboardIfNeeded(in: app)
+        swipeUpUntilHittable(in: app)
+        XCTAssertTrue(isHittable, "\(self) is not on screen for a second tap", file: file, line: line)
         tap()
-        let focused = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "hasFocus == true"),
-            object: self
-        )
-        if XCTWaiter().wait(for: [focused], timeout: timeout) == .completed { return }
-        tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [focused], timeout: timeout),
-            .completed,
+        XCTAssertTrue(
+            waitForFocus(seconds: timeout),
             "\(self) did not take keyboard focus",
             file: file,
             line: line
         )
+    }
+
+    private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        let done = app.buttons["craneKeyboardDone"]
+        if done.exists, done.isHittable {
+            done.tap()
+            return
+        }
+        app.buttons["Done"].firstMatch.tap()
     }
 
     /// Scrolls the app up until this element can be tapped (form cards below the fold).
