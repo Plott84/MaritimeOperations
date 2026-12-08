@@ -131,7 +131,7 @@ struct AddManualEntryView: View {
             .background(AppTheme.background)
             .navigationTitle("Add Manual Entry")
             .navigationBarTitleDisplayMode(.inline)
-            .systemGlassNavigation()
+            .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { attemptDismiss() }

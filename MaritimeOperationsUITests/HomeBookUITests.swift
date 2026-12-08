@@ -213,7 +213,7 @@ final class HomeBookUITests: XCTestCase {
     /// A second Entries star sits under the primary. It does not replace the DP hero.
     func testHB08_secondLogStarSitsUnderThePrimary() throws {
         let app = XCUIApplication.launchedClean()
-        app.buttons["tab_log"].tap()
+        app.selectTab("tab_log")
         let dpStar = app.buttons["logBookStar_dp"]
         XCTAssertTrue(dpStar.waitForExistence(timeout: 5))
         XCTAssertTrue(dpStar.isSelected)
@@ -221,7 +221,7 @@ final class HomeBookUITests: XCTestCase {
         let ahStar = app.buttons["logBookStar_anchorHandling"]
         XCTAssertTrue(ahStar.isSelected)
         XCTAssertTrue(dpStar.isSelected)
-        app.buttons["tab_main"].tap()
+        app.selectTab("tab_main")
         XCTAssertTrue(app.staticTexts["DP TIMER"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Start DP"].firstMatch.exists)
         XCTAssertFalse(app.descendants(matching: .any)["homeHero_ah"].exists)
@@ -266,12 +266,12 @@ final class HomeBookUITests: XCTestCase {
     /// HB-13b: starring AH after DP + Crane replaces the secondary. DP stays primary.
     func testHB13b_thirdStarReplacesSecondary() throws {
         let app = starDPThenCrane()
-        app.buttons["tab_log"].tap()
+        app.selectTab("tab_log")
         tapLogStar(app, "anchorHandling")
         XCTAssertTrue(app.buttons["logBookStar_dp"].isSelected)
         XCTAssertTrue(app.buttons["logBookStar_anchorHandling"].isSelected)
         XCTAssertFalse(app.buttons["logBookStar_crane"].isSelected)
-        app.buttons["tab_main"].tap()
+        app.selectTab("tab_main")
         XCTAssertTrue(app.descendants(matching: .any)["homeHero_dp"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["homeHero_ah"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["homeBookSecondaryCard_crane"].exists)
@@ -346,7 +346,7 @@ final class HomeBookUITests: XCTestCase {
     private func starDPThenCrane() -> XCUIApplication {
         let app = XCUIApplication.launchedClean()
         XCTAssertTrue(app.buttons["tab_log"].waitForExistence(timeout: 8))
-        app.buttons["tab_log"].tap()
+        app.selectTab("tab_log")
         let dpStar = app.buttons["logBookStar_dp"]
         XCTAssertTrue(dpStar.waitForExistence(timeout: 5))
         XCTAssertTrue(dpStar.isSelected)
@@ -355,7 +355,7 @@ final class HomeBookUITests: XCTestCase {
         tapLogStar(app, "crane")
         XCTAssertTrue(app.buttons["logBookStar_crane"].isSelected)
         XCTAssertTrue(dpStar.isSelected)
-        app.buttons["tab_main"].tap()
+        app.selectTab("tab_main")
         XCTAssertTrue(app.staticTexts["DP TIMER"].waitForExistence(timeout: 5))
         return app
     }

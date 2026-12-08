@@ -39,7 +39,7 @@ final class ToolsRiggingUITests: XCTestCase {
         XCTAssertEqual(app.buttons["tab_export"].label, "Export")
         XCTAssertFalse(app.buttons["New Rig Move"].exists)
 
-        app.buttons["tab_tools"].tap()
+        app.selectTab("tab_tools")
         let tile = app.descendants(matching: .any)["toolTile.rigging"]
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         var swipes = 0
@@ -77,7 +77,7 @@ final class ToolsRiggingUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["rigging.amber"].exists)
         XCTAssertTrue(app.staticTexts["Aid, not authority."].exists)
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let used = app.descendants(matching: .any)["toolTile.rigging"]
         XCTAssertTrue(used.waitForExistence(timeout: 5))
         swipes = 0
@@ -175,7 +175,7 @@ final class ToolsRiggingUITests: XCTestCase {
     /// VoiceOver (HI-03) and Dynamic Type xxxLarge (HI-04) need a Mac pass.
     func testHitchIconsKeepTheWorkedExample() throws {
         let app = XCUIApplication.launchedClean()
-        app.buttons["tab_tools"].tap()
+        app.selectTab("tab_tools")
         let tile = app.descendants(matching: .any)["toolTile.rigging"]
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         var swipes = 0
@@ -253,7 +253,7 @@ final class ToolsRiggingUITests: XCTestCase {
 
     func testNegativeAngleShowsFieldError() throws {
         let app = XCUIApplication.launchedClean()
-        app.buttons["tab_tools"].tap()
+        app.selectTab("tab_tools")
         let tile = app.descendants(matching: .any)["toolTile.rigging"]
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         var swipes = 0

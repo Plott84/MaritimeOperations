@@ -10,7 +10,7 @@ final class AnchorHandlingLogUITests: XCTestCase {
         let app = XCUIApplication.launchedClean()
 
         // Log tab shows both books; AH starts empty.
-        app.buttons["tab_log"].tap()
+        app.selectTab("tab_log")
         XCTAssertTrue(app.descendants(matching: .any)["logBook_dp"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["logBook_anchorHandling"].exists)
         XCTAssertTrue(app.staticTexts["Star up to two books for Main (HB-13). Export lives on the Export tab."].exists)
@@ -62,7 +62,7 @@ final class AnchorHandlingLogUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["ahRowCount"].label, "1 row")
 
         // Back on the Log tab the book card counts it.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let card = app.descendants(matching: .any)["logBook_anchorHandling"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, "1 rig move")

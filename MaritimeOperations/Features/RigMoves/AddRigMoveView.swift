@@ -131,7 +131,7 @@ struct AddRigMoveView: View {
             }
             .navigationTitle(existing == nil ? "New entry" : "Edit entry")
             .navigationBarTitleDisplayMode(.inline)
-            .systemGlassNavigation()
+            .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
