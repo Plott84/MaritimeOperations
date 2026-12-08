@@ -39,12 +39,6 @@ nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
     var originY: CGFloat
     /// False when layout direction puts the trailing edge on the left.
     var trailingOnRight: Bool
-    /// Window y of the navigation bar’s bottom edge. Zero when no bar is showing.
-    var toolbarBottom: CGFloat
-    /// Lowest maxY of a bar button drawn inside the trailing strip. Zero when none.
-    /// The rail’s own tab buttons are not included.
-    var stripControlsBottom: CGFloat
-
     static let unknown = ChromeInsetSnapshot(
         container: .zero,
         top: 0,
@@ -53,9 +47,7 @@ nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
         trailing: 0,
         originX: 0,
         originY: 0,
-        trailingOnRight: true,
-        toolbarBottom: 0,
-        stripControlsBottom: 0
+        trailingOnRight: true
     )
 }
 
@@ -77,8 +69,6 @@ nonisolated enum TabRailMetrics {
     static let fillOpacity: CGFloat = 0.9
     /// Teal pill behind the selected item.
     static let selectedFillOpacity: CGFloat = 0.22
-    /// Gap between the lowest trailing-strip toolbar control and the top of the pill.
-    static let stripControlClearance: CGFloat = 8
 }
 
 /// The vertical band the rail is centred in, in window coordinates.
@@ -176,23 +166,15 @@ nonisolated enum TabRailPlacement {
         max(0, (TabRailMetrics.width - trailing) / 2)
     }
 
-    /// A control sits in the trailing strip when its leading edge is at or past
-    /// the strip’s leading edge (`containerWidth − trailing`).
-    static func isInTrailingStrip(minX: CGFloat, containerWidth: CGFloat, trailing: CGFloat) -> Bool {
-        guard trailing > 0, containerWidth > trailing else { return false }
-        return minX >= containerWidth - trailing - 1
+    /// Bottom of the pill, 16 pt above the bottom inset.
+    /// Folded Duo stacks Back and + from the top of the trailing strip, so the
+    /// bottom of that strip stays free for the rail on every screen.
+    static func anchoredMaxY(containerHeight: CGFloat, bottom: CGFloat) -> CGFloat {
+        containerHeight - bottom - TabRailMetrics.verticalMargin
     }
 
-    /// Pill top. Stay on the centred position when that already clears the strip
-    /// controls. Otherwise start `clearance` below the lowest one (8 pt).
-    static func pillTop(centeredTop: CGFloat, clearanceTop: CGFloat) -> CGFloat {
-        guard clearanceTop > 0 else { return centeredTop }
-        return max(centeredTop, clearanceTop)
-    }
-
-    /// `lowestMaxY` is the bottom of the lowest bar button in the strip. Zero means none.
-    static func stripClearanceTop(lowestMaxY: CGFloat) -> CGFloat {
-        guard lowestMaxY > 0 else { return 0 }
-        return lowestMaxY + TabRailMetrics.stripControlClearance
+    /// Top of a bottom-anchored pill. Same on Main and Crane: it does not read the toolbar.
+    static func anchoredTop(containerHeight: CGFloat, bottom: CGFloat, railHeight: CGFloat) -> CGFloat {
+        anchoredMaxY(containerHeight: containerHeight, bottom: bottom) - railHeight
     }
 }

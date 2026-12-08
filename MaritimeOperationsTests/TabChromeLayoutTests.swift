@@ -52,18 +52,17 @@ struct TabChromeLayoutTests {
         #expect(abs((expectedX + TabRailMetrics.width) - 456) < 0.001)
     }
 
-    @Test func pillStartsBelowTrailingStripControls() {
-        #expect(TabRailMetrics.stripControlClearance == 8)
-        #expect(TabRailPlacement.stripClearanceTop(lowestMaxY: 0) == 0)
-        #expect(TabRailPlacement.stripClearanceTop(lowestMaxY: 276) == 284)
-        // Main: centred top already clears a high control, so the pill stays put.
-        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 0) == 233)
-        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 90) == 233)
-        // Crane book: plus maxY 276, so the pill starts at 284 (Pixel’s 285).
-        #expect(TabRailPlacement.pillTop(centeredTop: 233, clearanceTop: 284) == 284)
-        #expect(TabRailPlacement.isInTrailingStrip(minX: 399, containerWidth: 466, trailing: 84))
-        #expect(TabRailPlacement.isInTrailingStrip(minX: 405, containerWidth: 466, trailing: 84))
-        #expect(!TabRailPlacement.isInTrailingStrip(minX: 300, containerWidth: 466, trailing: 84))
+    /// Folded Duo is 678 pt tall with a 34 pt bottom inset. The pill’s maxY is 628.
+    /// A 260 pt pill then runs y 368–628 on Main and on Crane; x stays 392–456.
+    @Test func foldedDuoBottomsThePillAboveTheHomeIndicator() {
+        let maxY = TabRailPlacement.anchoredMaxY(containerHeight: 678, bottom: 34)
+        #expect(abs(maxY - 628) < 0.001)
+        let top = TabRailPlacement.anchoredTop(containerHeight: 678, bottom: 34, railHeight: 260)
+        #expect(abs(top - 368) < 0.001)
+        #expect(abs((top + 260) - maxY) < 0.001)
+        let x = 466 - 84 / 2 - TabRailMetrics.width / 2
+        #expect(abs(x - 392) < 0.001)
+        #expect(abs((x + TabRailMetrics.width) - 456) < 0.001)
     }
 
     @Test func bandStartsBelowTheToolbarRow() {

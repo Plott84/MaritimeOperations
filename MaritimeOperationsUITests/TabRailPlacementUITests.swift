@@ -34,11 +34,14 @@ final class TabRailPlacementUITests: XCTestCase {
             throw XCTSkip("Not the folded 466 pt Duo outer screen.")
         }
         app.openLogBook(.crane)
-        let bar = app.navigationBars["Crane"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["Crane"].waitForExistence(timeout: 8))
         let add = app.buttons["navAddCraneEntry"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        let back = bar.buttons.matching(NSPredicate(format: "identifier != %@", "navAddCraneEntry")).firstMatch
+        // Back lives in a separate full-screen Toolbar, identifier BackButton, not in the nav bar.
+        let namedBack = app.buttons["BackButton"]
+        let back = namedBack.waitForExistence(timeout: 3)
+            ? namedBack
+            : app.toolbars["Crane"].buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 3), "Crane back button missing")
         XCTAssertTrue(add.isHittable, "New crane entry is covered. frame \(add.frame)")
         XCTAssertTrue(back.isHittable, "Back is covered. frame \(back.frame)")

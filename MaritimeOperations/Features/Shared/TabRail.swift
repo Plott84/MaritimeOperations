@@ -1,25 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// Marks the rail’s UIKit subtree so the strip probe does not treat tab buttons as toolbar items.
-struct RailStripMarker: UIViewRepresentable {
-    static let tag = 0x524C_3152
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.tag = Self.tag
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        view.isAccessibilityElement = false
-        return view
-    }
-
-    func updateUIView(_ uiView: UIView, context: Context) {
-        uiView.tag = Self.tag
-    }
-}
-
 /// Vertical tab pill drawn into the trailing unsafe strip.
+///
+/// Horizontal: centred in the trailing safe-area strip, `(inset − 64) / 2` from the screen edge.
+/// On a 466 pt window with an 84 pt strip that is x 392–456.
+///
+/// Vertical: bottom-anchored. `maxY` is 16 pt above the bottom inset
+/// (`windowHeight − bottomInset − 16`). Folded Duo stacks Back and + from the
+/// top of that same strip, so the bottom of the strip stays free on every screen.
+/// A 678 pt window with a 34 pt bottom inset and a 260 pt pill is y 368–628,
+/// on Main and on the Crane book alike. The placement does not read toolbar frames.
 struct PositionedTabRail: View {
     @Binding var selection: AppTab
     var snapshot: ChromeInsetSnapshot
@@ -27,44 +18,36 @@ struct PositionedTabRail: View {
     /// Ideal pill height. The first layout replaces the 56 pt estimate.
     @State private var railHeight = PositionedTabRail.estimatedHeight
 
-    /// Centring band in window coordinates. The pill is centred inside it
-    /// and scrolls when the items are taller than the band. The top of the
-    /// band is 16 pt below the navigation bar when one is showing.
-    private var band: TabRailBand {
-        let belowToolbar = snapshot.toolbarBottom > snapshot.top
-            ? snapshot.toolbarBottom + TabRailMetrics.verticalMargin
-            : nil
-        return TabRailPlacement.band(
-            containerWidth: snapshot.container.width,
-            containerHeight: snapshot.container.height,
-            top: snapshot.top,
-            bottom: snapshot.bottom,
-            trailing: snapshot.trailing,
-            trailingOnRight: snapshot.trailingOnRight,
-            minimumTop: belowToolbar
-        )
-    }
-
-    private var localY: CGFloat { band.y - snapshot.originY }
-
     /// (trailing inset − rail width) / 2. On a 466 pt window with an 84 pt strip this is 10,
     /// so the pill runs from x 392 to 456 and its centre is at 424.
     private var stripMargin: CGFloat {
         max(0, (snapshot.trailing - TabRailMetrics.width) / 2)
     }
 
-    /// The pill is shorter than the band on a normal phone, so only that pill
-    /// takes hits. A full-band frame sat on the trailing nav button.
-    private var overflows: Bool { band.height > 1 && railHeight > band.height }
+    /// Room from the top inset down to the anchored bottom. Scroll when the pill is taller.
+    private var anchorSpan: CGFloat {
+        TabRailPlacement.anchoredMaxY(
+            containerHeight: snapshot.container.height,
+            bottom: snapshot.bottom
+        ) - max(snapshot.top, 0)
+    }
 
-    /// Centred in the band, then dropped so the pill starts at least 8 pt below
-    /// every bar button iOS has drawn in the trailing strip.
+    private var overflows: Bool { anchorSpan > 1 && railHeight > anchorSpan }
+
+    /// Distance from the overlay’s top to the pill. The pill’s window maxY is
+    /// `windowHeight − bottomInset − 16`.
     private var topGap: CGFloat {
-        let spare = overflows ? 0 : max(0, band.height - railHeight)
-        let centered = max(localY, 0) + spare / 2
-        let clearance = TabRailPlacement.stripClearanceTop(lowestMaxY: snapshot.stripControlsBottom)
-        let clearanceLocal = clearance > 0 ? clearance - snapshot.originY : 0
-        return TabRailPlacement.pillTop(centeredTop: centered, clearanceTop: clearanceLocal)
+        let windowTop: CGFloat
+        if overflows {
+            windowTop = max(snapshot.top, 0)
+        } else {
+            windowTop = TabRailPlacement.anchoredTop(
+                containerHeight: snapshot.container.height,
+                bottom: snapshot.bottom,
+                railHeight: railHeight
+            )
+        }
+        return max(0, windowTop - snapshot.originY)
     }
 
     var body: some View {
@@ -78,7 +61,6 @@ struct PositionedTabRail: View {
                 .allowsHitTesting(false)
             rail
                 .allowsHitTesting(true)
-                .background(RailStripMarker())
         }
         .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
         .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
@@ -87,7 +69,7 @@ struct PositionedTabRail: View {
 
     private var rail: some View {
         TabRail(selection: $selection)
-            .frame(width: TabRailMetrics.width, height: overflows ? max(band.height, 1) : nil, alignment: .top)
+            .frame(width: TabRailMetrics.width, height: overflows ? max(anchorSpan, 1) : nil, alignment: .top)
             .fixedSize(horizontal: false, vertical: !overflows)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
                 // Ignore the clamped scrollport, or a proposal that is the whole window.
