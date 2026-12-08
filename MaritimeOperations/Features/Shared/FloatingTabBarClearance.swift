@@ -4,10 +4,30 @@ private struct FloatingTabBarHeightEnvironmentKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct FloatingTabBarSuppressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var floatingTabBarHeight: CGFloat {
         get { self[FloatingTabBarHeightEnvironmentKey.self] }
         set { self[FloatingTabBarHeightEnvironmentKey.self] = newValue }
+    }
+
+    /// The right rail replaced the bottom bar, so scroll views and the export
+    /// footer do not reserve bottom-bar clearance.
+    var floatingTabBarSuppressed: Bool {
+        get { self[FloatingTabBarSuppressedKey.self] }
+        set { self[FloatingTabBarSuppressedKey.self] = newValue }
+    }
+}
+
+/// Bottom padding reserved for the floating bar. Zero while the right rail is up,
+/// so content runs to the home-indicator inset.
+nonisolated enum TabBarClearance {
+    static func reserved(suppressed: Bool, measured: CGFloat, fallback: CGFloat) -> CGFloat {
+        if suppressed { return 0 }
+        return measured > 0 ? measured : fallback
     }
 }
 
@@ -19,7 +39,8 @@ extension View {
     /// `contentMargins` left long content resting under the glass on Duo About,
     /// so a midpoint tap on the last row could hit the tab bar. Padding shortens
     /// the viewport by the bar’s measured height. Until that height is stored,
-    /// a layout floor keeps the last row clear on the first frame.
+    /// a layout floor keeps the last row clear on the first frame. The right
+    /// rail sets `floatingTabBarSuppressed` and this padding drops to zero.
     func scrollsAboveFloatingTabBar() -> some View {
         modifier(FloatingTabBarScrollMargin())
     }
@@ -33,9 +54,14 @@ private struct FloatingTabBarScrollMargin: ViewModifier {
     static let minimumClearance: CGFloat = 44 + 12 + 6
 
     @Environment(\.floatingTabBarHeight) private var barHeight
+    @Environment(\.floatingTabBarSuppressed) private var suppressed
 
     private var clearance: CGFloat {
-        barHeight > 0 ? barHeight : Self.minimumClearance
+        TabBarClearance.reserved(
+            suppressed: suppressed,
+            measured: barHeight,
+            fallback: Self.minimumClearance
+        )
     }
 
     /// Padding, not `contentMargins`: the viewport ends at the glass, so rows

@@ -3,7 +3,8 @@ import SwiftData
 import UIKit
 
 /// Multi-book Export tab — books, date range, live preview, then Copy summary and Import, then the disclaimer.
-/// Share and Print stay in a slim sticky footer above the floating tab bar.
+/// Share and Print stay in a slim sticky footer above the floating tab bar,
+/// or on the bottom of the content column when the right rail replaces that bar.
 /// Solid navy cards only — no Liquid Glass on this screen.
 struct ExportView: View {
     @Query private var dpEntries: [DPEntry]
@@ -85,7 +86,8 @@ struct ExportView: View {
         .animation(.easeInOut(duration: 0.2), value: showCopyToast)
     }
 
-    /// One column. The sticky footer’s safe area is the bar plus the tab bar.
+    /// One column. Above the bottom bar, the sticky footer’s safe area includes that bar.
+    /// With the right rail, the footer sits on the bottom of this column.
     /// The extra inset lets the disclaimer rest clear of the 16 pt fade.
     private var exportCompact: some View {
         ZStack {

@@ -14,11 +14,14 @@ import SwiftData
 ///   next argument.
 /// - `-MOSkipWelcome`: hides the first-launch welcome card without setting `hasSeenWelcome`.
 ///   UI tests pass this. Demo data hides the card on its own.
+/// - `-MOShowInsets YES`: DEBUG overlay of the live safe-area insets, container
+///   size, size class, and which tab chrome resolved. Off unless the value is YES.
 enum LaunchEnvironment {
     static let resetStateArgument = "-UITestResetState"
     static let inMemoryStoreArgument = "-UITestInMemoryStore"
     static let demoDataArgument = "-MODemoData"
     static let skipWelcomeArgument = "-MOSkipWelcome"
+    static let showInsetsArgument = "-MOShowInsets"
 
     static var resetsState: Bool {
         #if DEBUG
@@ -39,6 +42,22 @@ enum LaunchEnvironment {
     static var skipsWelcome: Bool {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains(skipWelcomeArgument)
+        #else
+        false
+        #endif
+    }
+
+    /// True only when the launch arguments contain `-MOShowInsets` followed by `YES`.
+    static func insetOverlayRequested(arguments: [String]) -> Bool {
+        guard let index = arguments.firstIndex(of: showInsetsArgument) else { return false }
+        let value = arguments.index(after: index)
+        guard value < arguments.endIndex else { return false }
+        return arguments[value] == "YES"
+    }
+
+    static var showsInsetOverlay: Bool {
+        #if DEBUG
+        insetOverlayRequested(arguments: ProcessInfo.processInfo.arguments)
         #else
         false
         #endif
