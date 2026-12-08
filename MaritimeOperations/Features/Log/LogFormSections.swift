@@ -83,12 +83,14 @@ struct LogWhenCard: View {
 // MARK: - Job rows
 
 /// Inline text field on the right of an AHFieldRow (left-aligned at Accessibility sizes).
-struct LogInlineTextField: View {
+/// `Field` is the focus value. A shared `Bool` still works: pass `field: true`.
+struct LogInlineTextField<Field: Hashable>: View {
     let title: String
     @Binding var text: String
     var prompt = "Not set"
     let identifier: String
-    var focus: FocusState<Bool>.Binding
+    var focus: FocusState<Field?>.Binding
+    var field: Field
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -98,23 +100,30 @@ struct LogInlineTextField: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(AppTheme.textPrimary)
             .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-            .focused(focus)
+            .focused(focus, equals: field)
             .accessibilityIdentifier(identifier)
     }
 }
 
+extension LogInlineTextField where Field == Bool {
+    init(title: String, text: Binding<String>, prompt: String = "Not set", identifier: String, focus: FocusState<Bool?>.Binding) {
+        self.init(title: title, text: text, prompt: prompt, identifier: identifier, focus: focus, field: true)
+    }
+}
+
 /// Vessel row: text field plus "Pick a logged ship" (ships from all four books).
-struct LogVesselRow: View {
+struct LogVesselRow<Field: Hashable>: View {
     @Binding var vessel: String
     let shipNames: [String]
     let idPrefix: String
-    var focus: FocusState<Bool>.Binding
+    var focus: FocusState<Field?>.Binding
+    var field: Field
     @State private var showShipPicker = false
 
     var body: some View {
         AHFieldRow(title: "Vessel") {
             HStack(spacing: 8) {
-                LogInlineTextField(title: "Vessel", text: $vessel, identifier: "\(idPrefix)Vessel", focus: focus)
+                LogInlineTextField(title: "Vessel", text: $vessel, identifier: "\(idPrefix)Vessel", focus: focus, field: field)
                 if !shipNames.isEmpty {
                     Button {
                         showShipPicker = true
@@ -136,6 +145,12 @@ struct LogVesselRow: View {
                 vessel = name
             }
         }
+    }
+}
+
+extension LogVesselRow where Field == Bool {
+    init(vessel: Binding<String>, shipNames: [String], idPrefix: String, focus: FocusState<Bool?>.Binding) {
+        self.init(vessel: vessel, shipNames: shipNames, idPrefix: idPrefix, focus: focus, field: true)
     }
 }
 
@@ -176,17 +191,24 @@ struct LogPositionRow<Choice: LogPositionChoice>: View {
 }
 
 /// Text row shown under a picker while "Other" is picked. Save stays disabled while it's blank.
-struct LogOtherTextRow: View {
+struct LogOtherTextRow<Field: Hashable>: View {
     let title: String
     @Binding var text: String
     let identifier: String
-    var focus: FocusState<Bool>.Binding
+    var focus: FocusState<Field?>.Binding
+    var field: Field
 
     var body: some View {
         AHFieldRow(title: title) {
-            LogInlineTextField(title: title, text: $text, prompt: "Required", identifier: identifier, focus: focus)
+            LogInlineTextField(title: title, text: $text, prompt: "Required", identifier: identifier, focus: focus, field: field)
                 .accessibilityHint("Required while Other is picked.")
         }
+    }
+}
+
+extension LogOtherTextRow where Field == Bool {
+    init(title: String, text: Binding<String>, identifier: String, focus: FocusState<Bool?>.Binding) {
+        self.init(title: title, text: text, identifier: identifier, focus: focus, field: true)
     }
 }
 
@@ -338,10 +360,11 @@ struct LogChipSet<Option: Identifiable & Hashable>: View {
 
 // MARK: - Remarks
 
-struct LogRemarksField: View {
+struct LogRemarksField<Field: Hashable>: View {
     @Binding var text: String
     let identifier: String
-    var focus: FocusState<Bool>.Binding
+    var focus: FocusState<Field?>.Binding
+    var field: Field
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -350,7 +373,7 @@ struct LogRemarksField: View {
                 .textFieldStyle(.plain)
                 .textInputAutocapitalization(.sentences)
                 .lineLimit(3...8)
-                .focused(focus)
+                .focused(focus, equals: field)
                 .padding(12)
                 .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
@@ -360,6 +383,12 @@ struct LogRemarksField: View {
                 .accessibilityIdentifier(identifier)
         }
         .padding(.top, 6)
+    }
+}
+
+extension LogRemarksField where Field == Bool {
+    init(text: Binding<String>, identifier: String, focus: FocusState<Bool?>.Binding) {
+        self.init(text: text, identifier: identifier, focus: focus, field: true)
     }
 }
 

@@ -37,7 +37,7 @@ struct AddROVEntryView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
-    @FocusState private var focusedField: Bool
+    @FocusState private var focusedField: Bool?
 
     init(existing: ROVEntry? = nil) {
         self.existing = existing
@@ -99,7 +99,7 @@ struct AddROVEntryView: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { focusedField = false }
+                    Button("Done") { focusedField = nil }
                         .accessibilityIdentifier("rovKeyboardDone")
                 }
             }
@@ -236,14 +236,14 @@ struct AddROVEntryView: View {
     private var pilotingTile: some View {
         AHValueTile(title: "Piloting hours") {
             AHNumberField(title: "Piloting hours", unit: "h", spokenUnit: "hours", text: $pilotingHoursText, identifier: "rovPilotingHours")
-                .focused($focusedField)
+                .focused($focusedField, equals: true)
         }
     }
 
     private var divesTile: some View {
         AHValueTile(title: "Dives") {
             AHNumberField(title: "Dives", unit: "", spokenUnit: "", text: $divesText, identifier: "rovDives", keyboard: .numberPad)
-                .focused($focusedField)
+                .focused($focusedField, equals: true)
         }
     }
 

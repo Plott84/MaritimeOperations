@@ -157,10 +157,18 @@ final class ROVCraneLogUITests: XCTestCase {
         XCTAssertEqual(wind.value as? String, "9", "Wind kept more than the typed digit")
         app.buttons["craneKeyboardDone"].tap()
         let wave = app.textFields["craneWaveHeight"]
-        // The keyboard covers this tile on the short outer screen. Dismiss it,
-        // scroll the field clear, then wait until it actually has focus.
         wave.swipeUpUntilHittable(in: app)
         wave.tapAndWaitForKeyboardFocus(in: app)
+        let keyboardTop = app.keyboards.firstMatch.frame.minY
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline, wave.frame.maxY > app.keyboards.firstMatch.frame.minY {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertLessThanOrEqual(
+            wave.frame.maxY,
+            app.keyboards.firstMatch.frame.minY,
+            "Wave height \(wave.frame) is under the keyboard \(app.keyboards.firstMatch.frame); earlier top \(keyboardTop)"
+        )
         wave.typeText("1.8")
         app.buttons["craneKeyboardDone"].tap()
 
