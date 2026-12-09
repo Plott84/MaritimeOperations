@@ -58,10 +58,12 @@ final class ROVCraneLogUITests: XCTestCase {
 
         let hours = app.textFields["rovPilotingHours"]
         hours.scrollIntoView(in: app)
-        hours.tap()
+        hours.tapAndWaitForKeyboardFocus(in: app)
+        hours.assertSitsAboveTheKeyboard(in: app)
         hours.typeText("3.5")
         let dives = app.textFields["rovDives"]
-        dives.tap()
+        dives.tapAndWaitForKeyboardFocus(in: app)
+        dives.assertSitsAboveTheKeyboard(in: app)
         dives.typeText("2")
         app.buttons["rovKeyboardDone"].tap()
 
@@ -159,16 +161,7 @@ final class ROVCraneLogUITests: XCTestCase {
         let wave = app.textFields["craneWaveHeight"]
         wave.swipeUpUntilHittable(in: app)
         wave.tapAndWaitForKeyboardFocus(in: app)
-        let keyboardTop = app.keyboards.firstMatch.frame.minY
-        let deadline = Date().addingTimeInterval(2)
-        while Date() < deadline, wave.frame.maxY > app.keyboards.firstMatch.frame.minY {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-        XCTAssertLessThanOrEqual(
-            wave.frame.maxY,
-            app.keyboards.firstMatch.frame.minY,
-            "Wave height \(wave.frame) is under the keyboard \(app.keyboards.firstMatch.frame); earlier top \(keyboardTop)"
-        )
+        wave.assertSitsAboveTheKeyboard(in: app)
         wave.typeText("1.8")
         app.buttons["craneKeyboardDone"].tap()
 

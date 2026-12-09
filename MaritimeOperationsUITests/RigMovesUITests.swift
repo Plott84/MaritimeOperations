@@ -141,6 +141,27 @@ extension XCUIElement {
         return isKeyboardFocused
     }
 
+    /// Wait for the form to scroll the field to centre, then check it sits above the keyboard.
+    func assertSitsAboveTheKeyboard(
+        in app: XCUIApplication,
+        timeout: TimeInterval = 2,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline, frame.maxY > app.keyboards.firstMatch.frame.minY {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertLessThanOrEqual(
+            frame.maxY,
+            keyboard.frame.minY,
+            "\(self) \(frame) is under the keyboard \(keyboard.frame)",
+            file: file,
+            line: line
+        )
+    }
+
     private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
         let done = app.buttons["craneKeyboardDone"]

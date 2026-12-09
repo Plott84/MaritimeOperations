@@ -108,13 +108,7 @@ struct AddCraneEntryView: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                // Folded Duo's decimal keyboard covers the lower tiles. Center the focused field.
-                .onChange(of: focusedField) { _, field in
-                    guard let field else { return }
-                    withAnimation {
-                        proxy.scrollTo(field, anchor: .center)
-                    }
-                }
+                .scrollToFocusedField(focusedField, proxy: proxy)
             }
             .background { AppCanvas() }
             .navigationTitle(existing == nil ? "New crane entry" : "Edit crane entry")

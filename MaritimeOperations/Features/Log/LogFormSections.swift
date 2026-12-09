@@ -80,6 +80,19 @@ struct LogWhenCard: View {
     }
 }
 
+extension View {
+    /// Folded Duo's keyboard covers the lower form tiles. Scroll the focused field to the centre.
+    /// The field's `.id` must be the same value as its focus case.
+    func scrollToFocusedField<Field: Hashable>(_ field: Field?, proxy: ScrollViewProxy) -> some View {
+        onChange(of: field) { _, focused in
+            guard let focused else { return }
+            withAnimation {
+                proxy.scrollTo(focused, anchor: .center)
+            }
+        }
+    }
+}
+
 // MARK: - Job rows
 
 /// Inline text field on the right of an AHFieldRow (left-aligned at Accessibility sizes).

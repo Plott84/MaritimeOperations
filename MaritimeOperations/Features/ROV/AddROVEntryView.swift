@@ -37,7 +37,19 @@ struct AddROVEntryView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
-    @FocusState private var focusedField: Bool?
+    /// One case per text field so the scroll view can bring the focused one above the keyboard.
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case vessel
+        case positionOther
+        case system
+        case fieldArea
+        case pilotingHours
+        case dives
+        case supportSiteOther
+        case remarks
+    }
 
     init(existing: ROVEntry? = nil) {
         self.existing = existing
@@ -64,24 +76,27 @@ struct AddROVEntryView: View {
         NavigationStack {
             ZStack {
                 AppCanvas()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        LogFormBookHeader(book: .rov)
-                        if let fieldError {
-                            Text(fieldError)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(AppTheme.danger)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("rovFieldError")
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            LogFormBookHeader(book: .rov)
+                            if let fieldError {
+                                Text(fieldError)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(AppTheme.danger)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("rovFieldError")
+                            }
+                            LogWhenCard(start: $start, end: $end, idPrefix: "rov")
+                            jobCard
+                            tasksCard
                         }
-                        LogWhenCard(start: $start, end: $end, idPrefix: "rov")
-                        jobCard
-                        tasksCard
+                        .padding(16)
+                        .padding(.bottom, 24)
                     }
-                    .padding(16)
-                    .padding(.bottom, 24)
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollToFocusedField(focusedField, proxy: proxy)
                 }
-                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(existing == nil ? "New ROV entry" : "Edit ROV entry")
             .navigationBarTitleDisplayMode(.inline)
@@ -112,10 +127,12 @@ struct AddROVEntryView: View {
 
     private var jobCard: some View {
         AHSectionCard(title: "Job", systemImage: "ferry") {
-            LogVesselRow(vessel: $vessel, shipNames: shipNames, idPrefix: "rov", focus: $focusedField)
+            LogVesselRow(vessel: $vessel, shipNames: shipNames, idPrefix: "rov", focus: $focusedField, field: .vessel)
+                .id(Field.vessel)
             LogPositionRow(raw: $gradeRaw, options: BookPositions.rov, idPrefix: "rov")
             if grade?.isOther == true {
-                LogOtherTextRow(title: "Other position", text: $gradeOther, identifier: "rovPositionOther", focus: $focusedField)
+                LogOtherTextRow(title: "Other position", text: $gradeOther, identifier: "rovPositionOther", focus: $focusedField, field: .positionOther)
+                    .id(Field.positionOther)
             }
             AHFieldRow(title: "Under training") {
                 Toggle("Under training", isOn: $underTraining)
@@ -124,7 +141,8 @@ struct AddROVEntryView: View {
                     .accessibilityIdentifier("rovUnderTraining")
             }
             AHFieldRow(title: "ROV system", showsDivider: false) {
-                LogInlineTextField(title: "ROV system", text: $rovSystem, identifier: "rovSystem", focus: $focusedField)
+                LogInlineTextField(title: "ROV system", text: $rovSystem, identifier: "rovSystem", focus: $focusedField, field: .system)
+                    .id(Field.system)
             }
 
             LogFieldCaption(title: "ROV class")
@@ -146,7 +164,8 @@ struct AddROVEntryView: View {
             Rectangle().fill(AppTheme.border).frame(height: 1)
 
             AHFieldRow(title: "Field or area", showsDivider: false) {
-                LogInlineTextField(title: "Field or area", text: $fieldArea, identifier: "rovFieldArea", focus: $focusedField)
+                LogInlineTextField(title: "Field or area", text: $fieldArea, identifier: "rovFieldArea", focus: $focusedField, field: .fieldArea)
+                    .id(Field.fieldArea)
             }
             LogFieldNote(text: "Name only. No coordinates.")
 
@@ -193,14 +212,16 @@ struct AddROVEntryView: View {
             }
             .padding(.top, 6)
             if supportSite?.isOther == true {
-                LogOtherTextRow(title: "Other support site", text: $supportSiteOther, identifier: "rovSupportSiteOther", focus: $focusedField)
+                LogOtherTextRow(title: "Other support site", text: $supportSiteOther, identifier: "rovSupportSiteOther", focus: $focusedField, field: .supportSiteOther)
+                    .id(Field.supportSiteOther)
             }
             if let missingOther {
                 LogFieldNote(text: LogOtherText.message(for: missingOther))
                     .accessibilityIdentifier("rovOtherNeeded")
             }
 
-            LogRemarksField(text: $remarks, identifier: "rovRemarks", focus: $focusedField)
+            LogRemarksField(text: $remarks, identifier: "rovRemarks", focus: $focusedField, field: .remarks)
+                .id(Field.remarks)
         }
     }
 
@@ -236,14 +257,16 @@ struct AddROVEntryView: View {
     private var pilotingTile: some View {
         AHValueTile(title: "Piloting hours") {
             AHNumberField(title: "Piloting hours", unit: "h", spokenUnit: "hours", text: $pilotingHoursText, identifier: "rovPilotingHours")
-                .focused($focusedField, equals: true)
+                .focused($focusedField, equals: .pilotingHours)
+                .id(Field.pilotingHours)
         }
     }
 
     private var divesTile: some View {
         AHValueTile(title: "Dives") {
             AHNumberField(title: "Dives", unit: "", spokenUnit: "", text: $divesText, identifier: "rovDives", keyboard: .numberPad)
-                .focused($focusedField, equals: true)
+                .focused($focusedField, equals: .dives)
+                .id(Field.dives)
         }
     }
 
