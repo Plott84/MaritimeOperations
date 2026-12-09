@@ -15,8 +15,6 @@ struct RootView: View {
     @State private var importPreload: ImportReadFile?
     @State private var importLimitFailure: ImportLimitError?
     @State private var importToast: String?
-    /// Measured floating-tab height. Scroll views under the bar use it as bottom inset.
-    @State private var tabBarHeight: CGFloat = 0
 
     init() {
         let primary = HomeBooks.load(defaults: .standard).primary
@@ -27,66 +25,32 @@ struct RootView: View {
     }
 
     var body: some View {
-        Group {
-            switch tab {
-            case .main:
-                NavigationStack {
-                    MainView(
-                        session: session,
-                        onOpenRigMoves: { open(.anchorHandling, addingEntry: true) },
-                        onOpenBook: { open($0) },
-                        onNewCraneEntry: { showingAddCrane = true },
-                        onNewROVEntry: { showingAddROV = true }
-                    )
-                }
-            case .log:
-                // Compact: Soft B books push. Regular: books | entry list. Bottom tabs either way.
-                DuoSizeClassReader { split in
-                    if split {
-                        EntriesSplitView(
-                            session: session,
-                            selection: $entriesBook,
-                            showingAddRigMove: $showingAddRigMove,
-                            onStartDP: { tab = .main }
-                        )
-                    } else {
-                        NavigationStack(path: $logPath) {
-                            LogView()
-                                .navigationDestination(for: LogBook.self) { book in
-                                    BookDestination(
-                                        book: book,
-                                        session: session,
-                                        showingAddRigMove: $showingAddRigMove,
-                                        onStartDP: { tab = .main }
-                                    )
-                                }
-                        }
+        // Sheets stay outside the chrome so they cover the bottom bar and the rail.
+        TabChrome(selection: $tab) {
+            screen
+                .overlay(alignment: .bottom) {
+                    if let importToast {
+                        Text(importToast)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.onTeal)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(AppTheme.teal, in: Capsule())
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 96)
+                            .accessibilityLabel(importToast)
+                            .accessibilityIdentifier("importResultToast")
                     }
                 }
-            case .tools:
-                // Compact: grouped push list. Regular: list | detail. Bottom tabs either way.
-                DuoSizeClassReader { split in
-                    if split {
-                        ToolsSplitView()
-                    } else {
-                        NavigationStack {
-                            ToolsHomeView()
-                        }
+                .animation(.easeInOut(duration: 0.2), value: importToast)
+                .onChange(of: importToast) { _, text in
+                    guard text != nil else { return }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 2_200_000_000)
+                        importToast = nil
                     }
                 }
-            case .export:
-                NavigationStack {
-                    ExportView(onImport: {
-                        importPreload = nil
-                        showImport = true
-                    })
-                }
-            }
-        }
-        .environment(\.floatingTabBarHeight, tabBarHeight)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom) {
-            floatingTabBar
         }
         .preferredColorScheme(.dark)
         .tint(AppTheme.teal)
@@ -110,39 +74,65 @@ struct RootView: View {
         .sheet(isPresented: $showingAddROV) {
             AddROVEntryView()
         }
-        .overlay(alignment: .bottom) {
-            if let importToast {
-                Text(importToast)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.onTeal)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.teal, in: Capsule())
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 96)
-                    .accessibilityLabel(importToast)
-                    .accessibilityIdentifier("importResultToast")
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: importToast)
-        .onChange(of: importToast) { _, text in
-            guard text != nil else { return }
-            Task {
-                try? await Task.sleep(nanoseconds: 2_200_000_000)
-                importToast = nil
-            }
-        }
     }
 
-    /// The bar’s own height, including the first layout. `onPreferenceChange` arrived
-    /// after About had already laid out with a 0 margin.
-    private var floatingTabBar: some View {
-        FloatingTabBar(selection: $tab)
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
-                guard newHeight > 0, abs(tabBarHeight - newHeight) > 0.5 else { return }
-                tabBarHeight = newHeight
+    private var screen: some View {
+        Group {
+            switch tab {
+            case .main:
+                NavigationStack {
+                    MainView(
+                        session: session,
+                        onOpenRigMoves: { open(.anchorHandling, addingEntry: true) },
+                        onOpenBook: { open($0) },
+                        onNewCraneEntry: { showingAddCrane = true },
+                        onNewROVEntry: { showingAddROV = true }
+                    )
+                }
+            case .log:
+                // Compact: Soft B books push. Regular: books | entry list.
+                DuoSizeClassReader { split in
+                    if split {
+                        EntriesSplitView(
+                            session: session,
+                            selection: $entriesBook,
+                            showingAddRigMove: $showingAddRigMove,
+                            onStartDP: { tab = .main }
+                        )
+                    } else {
+                        NavigationStack(path: $logPath) {
+                            LogView()
+                                .navigationDestination(for: LogBook.self) { book in
+                                    BookDestination(
+                                        book: book,
+                                        session: session,
+                                        showingAddRigMove: $showingAddRigMove,
+                                        onStartDP: { tab = .main }
+                                    )
+                                }
+                        }
+                    }
+                }
+            case .tools:
+                // Compact: grouped push list. Regular: list | detail.
+                DuoSizeClassReader { split in
+                    if split {
+                        ToolsSplitView()
+                    } else {
+                        NavigationStack {
+                            ToolsHomeView()
+                        }
+                    }
+                }
+            case .export:
+                NavigationStack {
+                    ExportView(onImport: {
+                        importPreload = nil
+                        showImport = true
+                    })
+                }
             }
+        }
     }
 
     /// Files, AirDrop, or the share sheet opened an export. The sheet shows that file.
