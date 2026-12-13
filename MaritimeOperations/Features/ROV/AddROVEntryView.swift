@@ -37,6 +37,8 @@ struct AddROVEntryView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
+    @State private var showDiscardConfirm = false
+    @State private var openedDraft: ROVEntryDraft?
     @FocusState private var focusedField: Bool
 
     init(existing: ROVEntry? = nil) {
@@ -88,7 +90,7 @@ struct AddROVEntryView: View {
             .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { attemptDismiss() }
                         .accessibilityIdentifier("rovCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -103,7 +105,8 @@ struct AddROVEntryView: View {
                         .accessibilityIdentifier("rovKeyboardDone")
                 }
             }
-            .onAppear(perform: prefillVessel)
+            .entryDiscardPrompt(isDirty: isDirty, isPresented: $showDiscardConfirm) { dismiss() }
+            .onAppear(perform: openDraft)
         }
         .accessibilityIdentifier("rovEntrySheet")
     }
@@ -268,6 +271,47 @@ struct AddROVEntryView: View {
         guard existing == nil, !didPrefill else { return }
         didPrefill = true
         vessel = BookVesselPrefill.vessel(dpLines: dpLines, ahEntries: ahEntries, rovEntries: rovEntries, craneEntries: craneEntries)
+    }
+
+    /// Capture after prefill. The prefilled ship and the default times are the opened draft.
+    private func openDraft() {
+        prefillVessel()
+        var gate = EntryFormBaseline(opened: openedDraft)
+        gate.capture(currentDraft)
+        openedDraft = gate.opened
+    }
+
+    private var isDirty: Bool {
+        EntryFormBaseline(opened: openedDraft).isDirty(currentDraft)
+    }
+
+    private var currentDraft: ROVEntryDraft {
+        ROVEntryDraft(
+            start: start,
+            end: end,
+            vessel: vessel,
+            gradeRaw: gradeRaw,
+            gradeOther: gradeOther,
+            underTraining: underTraining,
+            rovSystem: rovSystem,
+            rovClassRaw: rovClass?.rawValue,
+            fieldArea: fieldArea,
+            jobTypeRaw: jobType?.rawValue,
+            taskRaws: Set(tasks.map(\.rawValue)),
+            pilotingHoursText: pilotingHoursText,
+            divesText: divesText,
+            supportSiteRaw: supportSite?.rawValue,
+            supportSiteOther: supportSiteOther,
+            remarks: remarks
+        )
+    }
+
+    private func attemptDismiss() {
+        if isDirty {
+            showDiscardConfirm = true
+        } else {
+            dismiss()
+        }
     }
 
     private func save() {
