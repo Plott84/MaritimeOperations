@@ -155,11 +155,7 @@ struct CraneHeelView: View {
                         .foregroundStyle(AppTheme.teal)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        (Text("\(b.value) \(b.unit)")
-                            .font(.headline.weight(.bold))
-                            .monospacedDigit()
-                         + Text(" \(b.direction)")
-                            .font(.subheadline.weight(.semibold)))
+                        ballastLine(b)
                             .foregroundStyle(AppTheme.textPrimary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -533,6 +529,16 @@ struct CraneHeelView: View {
             .tracking(1.1)
             .foregroundStyle(AppTheme.teal)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Amount stays headline bold with monospaced digits. Direction stays subheadline semibold.
+    private func ballastLine(_ b: CraneHeelPresentation.BallastTile) -> Text {
+        let amount = Text("\(b.value) \(b.unit)")
+            .font(.headline.weight(.bold))
+            .monospacedDigit()
+        let direction = Text(" \(b.direction)")
+            .font(.subheadline.weight(.semibold))
+        return Text("\(amount)\(direction)")
     }
 
     private func helperText(_ text: String) -> some View {
