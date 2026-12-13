@@ -5,6 +5,7 @@ import SwiftUI
 /// Offline UN/LOCODE port lookup. Map pin only when the file has lat and lon.
 struct PortUnlocodeToolView: View {
     @State private var model = PortUnlocodeToolModel()
+    @State private var reportPort: PortUnlocodeCatalog.Port?
     @FocusState private var searchFocused: Bool
 
     private let resultLimit = 100
@@ -32,6 +33,9 @@ struct PortUnlocodeToolView: View {
             if !q.isEmpty { ToolLastResultStore().save("Searched", for: .portUnlocode) }
         }
         .task { model.loadIfNeeded() }
+        .sheet(item: $reportPort) { port in
+            PortInfoReportSheet(portName: port.name, portCode: port.code)
+        }
         .onChange(of: searchFocused) { _, focused in
             if focused { model.selectedID = nil }
         }
@@ -302,11 +306,24 @@ struct PortUnlocodeToolView: View {
                     detailRow("Function", PortUnlocodeCatalog.functionLabel, identifier: "portUnlocode.function")
                 }
                 .padding(.top, 8)
+                reportPortButton(port)
+                    .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollsAboveFloatingTabBar()
         .accessibilityIdentifier("portUnlocode.selected")
+    }
+
+    private func reportPortButton(_ port: PortUnlocodeCatalog.Port) -> some View {
+        Button {
+            reportPort = port
+        } label: {
+            Text("Report port info")
+        }
+        .buttonStyle(PortReportHitButtonStyle(foreground: AppTheme.teal, fill: nil, alignment: .leading))
+        .accessibilityLabel("Report port info")
+        .accessibilityIdentifier("portUnlocode.report")
     }
 
     private func detailRow(_ label: String, _ value: String, identifier: String) -> some View {
