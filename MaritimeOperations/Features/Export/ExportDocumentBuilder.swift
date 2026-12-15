@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 import SwiftUI
 import UIKit
 
@@ -10,9 +11,9 @@ enum ExportDocumentBuilder {
         var csvURL: URL
     }
 
-    /// Builds PDF (desk card via ImageRenderer) + CSV in the system temp directory.
+    /// Builds a multi-page A4 PDF plus CSV in the system temp directory.
     /// The CSV includes entry records. The same CSV is appended after the PDF `%%EOF`
-    /// so Import can read a PDF from this Share without changing the drawn page.
+    /// so Import can read a PDF from this Share without changing the drawn pages.
     static func makeArtifacts(
         snapshot: ExportSnapshot,
         books: ExportBookSelection,
@@ -35,31 +36,75 @@ enum ExportDocumentBuilder {
         )
         try csv.write(to: csvURL, atomically: true, encoding: .utf8)
 
-        try renderPDF(
-            to: pdfURL,
-            content: ExportDeskCardView(snapshot: snapshot, books: books, filter: filter)
+        let tables = ExportBookTables.make(
+            books: books, filter: filter, dp: dp, moves: moves, rov: rov, crane: crane
         )
+        let document = ExportDeskDocument(
+            snapshot: snapshot, books: books, filter: filter, tables: tables
+        )
+        let pages = ExportPagePlan.paginate(books: books, tables: tables)
+        try renderPDF(to: pdfURL, document: document, pages: pages)
         let drawn = try Data(contentsOf: pdfURL)
         try ImportExchange.embedCSV(csv, in: drawn).write(to: pdfURL, options: .atomic)
 
         return Artifacts(pdfURL: pdfURL, csvURL: csvURL)
     }
 
-    private static func renderPDF(to url: URL, content: some View) throws {
-        let pageWidth: CGFloat = 595  // A4 points
-        let pageHeight: CGFloat = 842
-        let renderer = ImageRenderer(
-            content: content
-                .frame(width: pageWidth, height: pageHeight)
-                .environment(\.colorScheme, .light)
-        )
-        renderer.proposedSize = ProposedViewSize(width: pageWidth, height: pageHeight)
-        renderer.scale = 2
-
+    private static func renderPDF(
+        to url: URL,
+        document: ExportDeskDocument,
+        pages: [ExportPage]
+    ) throws {
+        let metrics = ExportPageMetrics.a4
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+
+        let merged = PDFDocument()
+        var pageURLs: [URL] = []
+        defer {
+            for pageURL in pageURLs {
+                try? FileManager.default.removeItem(at: pageURL)
+            }
+        }
+        // Hold the source documents until the merged file is on disk. insert(_:) can
+        // borrow their pages rather than copy the bytes.
+        var sources: [PDFDocument] = []
+        for (index, page) in pages.enumerated() {
+            let pageURL = url.deletingLastPathComponent()
+                .appendingPathComponent("\(url.deletingPathExtension().lastPathComponent)-p\(index).pdf")
+            try renderPage(page, document: document, metrics: metrics, to: pageURL)
+            pageURLs.append(pageURL)
+            guard let source = PDFDocument(url: pageURL), let pdfPage = source.page(at: 0) else {
+                throw ExportDocumentError.pdfRenderFailed
+            }
+            sources.append(source)
+            merged.insert(pdfPage, at: merged.pageCount)
+        }
+        guard merged.pageCount == pages.count, merged.write(to: url) else {
+            throw ExportDocumentError.pdfRenderFailed
+        }
+        withExtendedLifetime(sources) {}
+    }
+
+    /// One A4 page, same ImageRenderer path the single-page export used.
+    private static func renderPage(
+        _ page: ExportPage,
+        document: ExportDeskDocument,
+        metrics: ExportPageMetrics,
+        to url: URL
+    ) throws {
+        let pageView = ExportDeskPageView(document: document, page: page, metrics: metrics)
+            .frame(width: metrics.pageWidth, height: metrics.pageHeight)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: pageView)
+        renderer.proposedSize = ProposedViewSize(width: metrics.pageWidth, height: metrics.pageHeight)
+        renderer.scale = 2
+
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }

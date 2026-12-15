@@ -23,16 +23,16 @@ struct ExportSelectionTests {
 
     // MARK: Defaults / chips
 
-    @Test func defaultsThisYearUsesJan1OrEarliestIfLater() {
+    @Test func thisYearUsesJan1OrEarliestIfLater() {
         let now = day(2026, 10, 12)
         let jan1 = day(2026, 1, 1)
-        let early = ExportDateFilter.defaults(earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
+        let early = ExportDateFilter.applied(.thisYear, earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
         #expect(early.quickRange == .thisYear)
         #expect(cal.isDate(early.from!, inSameDayAs: jan1))
         #expect(cal.isDate(early.to!, inSameDayAs: now))
 
         let lateEarliest = day(2026, 3, 15)
-        let late = ExportDateFilter.defaults(earliestEntry: lateEarliest, now: now, calendar: cal)
+        let late = ExportDateFilter.applied(.thisYear, earliestEntry: lateEarliest, now: now, calendar: cal)
         #expect(cal.isDate(late.from!, inSameDayAs: lateEarliest))
     }
 
