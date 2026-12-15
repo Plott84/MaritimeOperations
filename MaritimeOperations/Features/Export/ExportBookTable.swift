@@ -252,7 +252,7 @@ enum ExportBookTables {
                         move.ahJobType.label,
                         ExportFieldText.anchors(ids: move.ahAnchorIDs, lineCount: move.anchorLineCount),
                         ExportFieldText.metres(move.ahWaterDepthM),
-                        worked.map(ExportFieldText.hours) ?? ExportFieldText.blank
+                        hoursText(worked)
                     ],
                     hours: worked ?? 0,
                     hoursAreBlank: worked == nil,
@@ -278,7 +278,7 @@ enum ExportBookTables {
                         ExportFieldText.orBlank(entry.vesselSystemLine),
                         ExportFieldText.orBlank(entry.jobType?.label),
                         ExportFieldText.count(entry.dives),
-                        piloting.map(ExportFieldText.hours) ?? ExportFieldText.blank
+                        hoursText(piloting)
                     ],
                     hours: piloting ?? 0,
                     hoursAreBlank: piloting == nil,
@@ -306,13 +306,19 @@ enum ExportBookTables {
                         lifts.isEmpty ? ExportFieldText.blank : lifts.joined(separator: ", "),
                         ExportFieldText.tonnes(entry.liftWeightTonnes),
                         ExportFieldText.orBlank(entry.dayNight?.label),
-                        operated.map(ExportFieldText.hours) ?? ExportFieldText.blank
+                        hoursText(operated)
                     ],
                     hours: operated ?? 0,
                     hoursAreBlank: operated == nil,
                     remarks: ExportFieldText.remarks(entry.remarks)
                 )
             }
+    }
+
+    /// Optional.map would pass `hours` into a nonisolated closure and warn.
+    private static func hoursText(_ hours: Double?) -> String {
+        guard let hours else { return ExportFieldText.blank }
+        return ExportFieldText.hours(hours)
     }
 
     private static func sorted<T>(

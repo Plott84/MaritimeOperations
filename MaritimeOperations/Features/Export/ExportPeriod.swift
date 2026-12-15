@@ -80,16 +80,18 @@ struct ExportPeriod: Equatable {
     }
 
     static func dayStyle(calendar: Calendar, locale: Locale) -> Date.FormatStyle {
-        Date.FormatStyle(date: .abbreviated, time: .omitted)
-            .locale(locale)
-            .calendar(calendar)
-            .timeZone(calendar.timeZone)
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return style
     }
 
     static func timeStyle(calendar: Calendar, locale: Locale) -> Date.FormatStyle {
-        Date.FormatStyle(date: .omitted, time: .shortened)
-            .locale(locale)
-            .calendar(calendar)
-            .timeZone(calendar.timeZone)
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return style
     }
 }
