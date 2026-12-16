@@ -214,6 +214,7 @@ enum ExportBookTables {
         calendar: Calendar,
         locale: Locale
     ) -> [ExportTableRow] {
+        // Same rule as the summary: membership is `date` (the start day), and `durationHours` counts in full.
         sorted(entries.filter { filter.contains($0.date, calendar: calendar) }, date: \.date, created: \.createdAt, id: \.id)
             .map { entry in
                 let hours = entry.durationHours

@@ -72,8 +72,8 @@ struct ExportDateFilter: Equatable {
 
     var period: ExportPeriod { ExportPeriod(from: from, to: to) }
 
-    /// Opening range: From = 7 days ago, To = today. No quick-pick chip is selected.
-    /// `earliestEntry` is unused here; This year still moves From forward to the first entry.
+    /// Opening range: exactly seven calendar days. From = start of (today − 6 days), To = today.
+    /// No quick-pick chip is selected. `earliestEntry` is unused here; This year still moves From forward.
     static func defaults(
         earliestEntry _: Date?,
         now: Date = .now,
@@ -251,6 +251,8 @@ enum ExportAggregator {
         filter: ExportDateFilter,
         calendar: Calendar = .current
     ) -> ExportSnapshot {
+        // An entry belongs to the period of its start date (`date`), counted in full.
+        // Hours that cross midnight are not split, and a watch is not included only because it ends inside the period.
         let dpRows = dp.filter { filter.contains($0.date, calendar: calendar) }
         let moveRows = moves.filter { filter.contains($0.date, calendar: calendar) }
         let rovRows = rov.filter { filter.contains($0.date, calendar: calendar) }

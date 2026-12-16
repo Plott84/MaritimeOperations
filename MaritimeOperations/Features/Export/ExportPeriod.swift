@@ -8,9 +8,10 @@ struct ExportPeriod: Equatable {
     /// Inclusive start of the last day.
     var to: Date?
 
+    /// Seven calendar days, both ends inclusive: From is the start of (today − 6 days), To is today.
     static func lastSevenDays(now: Date = .now, calendar: Calendar = .current) -> ExportPeriod {
         let today = calendar.startOfDay(for: now)
-        let from = calendar.date(byAdding: .day, value: -7, to: today) ?? today
+        let from = calendar.date(byAdding: .day, value: -6, to: today) ?? today
         return ExportPeriod(from: from, to: today)
     }
 
@@ -62,6 +63,11 @@ struct ExportPeriod: Equatable {
         return min(max(day, lower), cap)
     }
 
+    /// Whether `date` falls on a calendar day inside this window.
+    ///
+    /// An entry belongs to the period of its start date (`date`), counted in full.
+    /// A watch that starts on the To day and runs past midnight stays in, hours and all.
+    /// A watch that starts the day before From stays out, even when it ends on From.
     func contains(_ date: Date, calendar: Calendar = .current) -> Bool {
         if from == nil && to == nil { return true }
         let day = calendar.startOfDay(for: date)

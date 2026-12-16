@@ -28,12 +28,57 @@ struct ExportPeriodTests {
             calendar: calendar
         )
         #expect(filter.quickRange == nil)
-        #expect(calendar.isDate(filter.from!, inSameDayAs: date(2026, 12, 8)))
+        #expect(calendar.isDate(filter.from!, inSameDayAs: date(2026, 12, 9)))
         #expect(calendar.isDate(filter.to!, inSameDayAs: date(2026, 12, 15)))
-        #expect(filter.contains(date(2026, 12, 8, 23, 59), calendar: calendar))
+        #expect(filter.contains(date(2026, 12, 9, 23, 59), calendar: calendar))
         #expect(filter.contains(date(2026, 12, 15, 0, 1), calendar: calendar))
-        #expect(!filter.contains(date(2026, 12, 7, 23, 0), calendar: calendar))
+        #expect(!filter.contains(date(2026, 12, 8, 23, 0), calendar: calendar))
         #expect(!filter.contains(date(2026, 12, 16, 0, 1), calendar: calendar))
+    }
+
+    /// A watch belongs to the period of its start day (`date`) and keeps every hour.
+    /// Starting on the To day and running past midnight stays in. Starting the day before From stays out.
+    @Test func midnightCrossingFollowsTheStartDateAndMatchesTheSummary() {
+        let filter = ExportDateFilter(
+            quickRange: nil,
+            from: date(2026, 12, 9),
+            to: date(2026, 12, 15)
+        )
+        let onToDay = DPEntry(
+            source: .manual,
+            date: date(2026, 12, 15, 23, 0),
+            startTime: date(2026, 12, 15, 23, 0),
+            endTime: date(2026, 12, 16, 7, 0),
+            durationHours: 8,
+            vessel: "On To"
+        )
+        let beforeFrom = DPEntry(
+            source: .manual,
+            date: date(2026, 12, 8, 23, 0),
+            startTime: date(2026, 12, 8, 23, 0),
+            endTime: date(2026, 12, 9, 7, 0),
+            durationHours: 8,
+            vessel: "Before From"
+        )
+        let books = ExportBookSelection(dp: true, anchorHandling: false, rov: false, crane: false)
+        let entries = [beforeFrom, onToDay]
+        let table = ExportBookTables.make(
+            books: books, filter: filter,
+            dp: entries, moves: [], rov: [], crane: [],
+            calendar: calendar, locale: locale
+        ).first!
+        let snapshot = ExportAggregator.snapshot(
+            dp: entries, moves: [], rov: [], crane: [],
+            filter: filter, calendar: calendar
+        )
+
+        #expect(table.rows.map { $0.cells[2] } == ["On To"])
+        #expect(table.rows[0].hours == 8)
+        #expect(table.totalHours == 8)
+        #expect(snapshot.dpEntries == 1)
+        #expect(snapshot.dpHours == 8)
+        #expect(table.totalHours == snapshot.dpHours)
+        #expect(table.rows.map(\.hours).reduce(0, +) == snapshot.dpHours)
     }
 
     @Test func periodLineUsesTheChosenDays() {

@@ -23,6 +23,25 @@ struct ExportSelectionTests {
 
     // MARK: Defaults / chips
 
+    @Test func defaultSpansExactlySevenCalendarDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 18))!
+        let filter = ExportDateFilter.defaults(earliestEntry: day(2026, 1, 1), now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let from = calendar.startOfDay(for: filter.from!)
+        let to = calendar.startOfDay(for: filter.to!)
+        let expectedFrom = calendar.date(byAdding: .day, value: -6, to: today)!
+        #expect(calendar.isDate(from, inSameDayAs: expectedFrom))
+        #expect(calendar.isDate(to, inSameDayAs: today))
+        let nightsBetween = calendar.dateComponents([.day], from: from, to: to).day
+        #expect(nightsBetween == 6)
+        #expect((nightsBetween ?? 0) + 1 == 7)
+        #expect(filter.contains(from, calendar: calendar))
+        #expect(filter.contains(to, calendar: calendar))
+        #expect(!filter.contains(calendar.date(byAdding: .day, value: -1, to: from)!, calendar: calendar))
+    }
+
     @Test func thisYearUsesJan1OrEarliestIfLater() {
         let now = day(2026, 10, 12)
         let jan1 = day(2026, 1, 1)
