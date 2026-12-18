@@ -36,6 +36,25 @@ enum ExportDocumentBuilder {
         )
         try csv.write(to: csvURL, atomically: true, encoding: .utf8)
 
+        let drawn = try pdfData(
+            snapshot: snapshot, books: books, filter: filter,
+            dp: dp, moves: moves, rov: rov, crane: crane
+        )
+        try ImportExchange.embedCSV(csv, in: drawn).write(to: pdfURL, options: .atomic)
+
+        return Artifacts(pdfURL: pdfURL, csvURL: csvURL)
+    }
+
+    /// Drawn A4 pages, before the CSV trailer Import reads. Tests parse this with PDFKit.
+    static func pdfData(
+        snapshot: ExportSnapshot,
+        books: ExportBookSelection,
+        filter: ExportDateFilter,
+        dp: [DPEntry],
+        moves: [RigMove],
+        rov: [ROVEntry],
+        crane: [CraneEntry]
+    ) throws -> Data {
         let tables = ExportBookTables.make(
             books: books, filter: filter, dp: dp, moves: moves, rov: rov, crane: crane
         )
@@ -43,11 +62,11 @@ enum ExportDocumentBuilder {
             snapshot: snapshot, books: books, filter: filter, tables: tables
         )
         let pages = ExportPagePlan.paginate(books: books, tables: tables)
-        try renderPDF(to: pdfURL, document: document, pages: pages)
-        let drawn = try Data(contentsOf: pdfURL)
-        try ImportExchange.embedCSV(csv, in: drawn).write(to: pdfURL, options: .atomic)
-
-        return Artifacts(pdfURL: pdfURL, csvURL: csvURL)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MaritimeOperations-Pages-\(UUID().uuidString).pdf")
+        try renderPDF(to: url, document: document, pages: pages)
+        defer { try? FileManager.default.removeItem(at: url) }
+        return try Data(contentsOf: url)
     }
 
     private static func renderPDF(
