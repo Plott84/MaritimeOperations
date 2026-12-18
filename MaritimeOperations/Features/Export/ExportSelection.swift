@@ -70,13 +70,24 @@ struct ExportDateFilter: Equatable {
 
     var isAllTime: Bool { quickRange == .allTime || (from == nil && to == nil) }
 
-    /// Default: This year chip · From = 1 Jan this year (or earliest entry if later) · To = today.
+    var period: ExportPeriod { ExportPeriod(from: from, to: to) }
+
+    /// Opening range: exactly seven calendar days. From = start of (today − 6 days), To = today.
+    /// No quick-pick chip is selected. `earliestEntry` is unused here; This year still moves From forward.
     static func defaults(
-        earliestEntry: Date?,
+        earliestEntry _: Date?,
         now: Date = .now,
         calendar: Calendar = .current
     ) -> ExportDateFilter {
-        applied(.thisYear, earliestEntry: earliestEntry, now: now, calendar: calendar)
+        lastSevenDays(now: now, calendar: calendar)
+    }
+
+    static func lastSevenDays(
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> ExportDateFilter {
+        let period = ExportPeriod.lastSevenDays(now: now, calendar: calendar)
+        return ExportDateFilter(quickRange: nil, from: period.from, to: period.to)
     }
 
     static func applied(
@@ -85,40 +96,44 @@ struct ExportDateFilter: Equatable {
         now: Date = .now,
         calendar: Calendar = .current
     ) -> ExportDateFilter {
-        let today = calendar.startOfDay(for: now)
+        let period: ExportPeriod
         switch range {
         case .thisYear:
-            let jan1 = calendar.date(from: DateComponents(year: calendar.component(.year, from: now), month: 1, day: 1))!
-            let fromDay = calendar.startOfDay(for: jan1)
-            let resolvedFrom: Date
-            if let earliest = earliestEntry {
-                let earliestDay = calendar.startOfDay(for: earliest)
-                resolvedFrom = max(fromDay, earliestDay)
-            } else {
-                resolvedFrom = fromDay
-            }
-            return ExportDateFilter(quickRange: .thisYear, from: resolvedFrom, to: today)
+            period = .thisYear(earliestEntry: earliestEntry, now: now, calendar: calendar)
         case .last90Days:
-            let fromDay = calendar.date(byAdding: .day, value: -90, to: today) ?? today
-            return ExportDateFilter(quickRange: .last90Days, from: fromDay, to: today)
+            period = .last90Days(now: now, calendar: calendar)
         case .allTime:
-            return ExportDateFilter(quickRange: .allTime, from: nil, to: nil)
+            period = .allTime
         }
+        return ExportDateFilter(quickRange: range, from: period.from, to: period.to)
+    }
+
+    /// From stays on or before To, and not after today. Clears the quick-pick chip.
+    mutating func setFromManually(_ date: Date, now: Date = .now, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        let ceiling = min(to.map { calendar.startOfDay(for: $0) } ?? today, today)
+        from = ExportPeriod.clampingFrom(date, ceiling: ceiling, calendar: calendar)
+        quickRange = nil
+    }
+
+    /// To stays on or after From, and not after today. Clears the quick-pick chip.
+    mutating func setToManually(_ date: Date, now: Date = .now, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        let floor = from.map { calendar.startOfDay(for: $0) } ?? Date.distantPast
+        to = ExportPeriod.clampingTo(date, floor: floor, today: today, calendar: calendar)
+        quickRange = nil
     }
 
     /// Whether `date` falls inside the active filter (calendar-day inclusive).
     func contains(_ date: Date, calendar: Calendar = .current) -> Bool {
         if isAllTime { return true }
-        let day = calendar.startOfDay(for: date)
-        if let from {
-            let fromDay = calendar.startOfDay(for: from)
-            if day < fromDay { return false }
-        }
-        if let to {
-            let toDay = calendar.startOfDay(for: to)
-            if day > toDay { return false }
-        }
-        return true
+        return period.contains(date, calendar: calendar)
+    }
+
+    /// Dates only, without the "Period:" prefix. "All time" when the filter is open.
+    func periodText(calendar: Calendar = .current, locale: Locale = .current) -> String {
+        if isAllTime { return "All time" }
+        return period.periodLine(calendar: calendar, locale: locale)
     }
 }
 
@@ -207,11 +222,7 @@ struct ExportSnapshot: Equatable {
     }
 
     func periodLine(_ filter: ExportDateFilter, calendar: Calendar = .current) -> String {
-        if filter.isAllTime { return "Period: All time" }
-        let df = Date.FormatStyle(date: .abbreviated, time: .omitted)
-        let fromText = filter.from.map { $0.formatted(df) } ?? "—"
-        let toText = filter.to.map { $0.formatted(df) } ?? "—"
-        return "Period: \(fromText) – \(toText)"
+        "Period: \(filter.periodText(calendar: calendar))"
     }
 
     static func hoursText(_ hours: Double) -> String {
@@ -240,6 +251,8 @@ enum ExportAggregator {
         filter: ExportDateFilter,
         calendar: Calendar = .current
     ) -> ExportSnapshot {
+        // An entry belongs to the period of its start date (`date`), counted in full.
+        // Hours that cross midnight are not split, and a watch is not included only because it ends inside the period.
         let dpRows = dp.filter { filter.contains($0.date, calendar: calendar) }
         let moveRows = moves.filter { filter.contains($0.date, calendar: calendar) }
         let rovRows = rov.filter { filter.contains($0.date, calendar: calendar) }
