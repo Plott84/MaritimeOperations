@@ -7,6 +7,7 @@ struct PortUnlocodeToolView: View {
     @State private var model = PortUnlocodeToolModel()
     @State private var reportPort: PortUnlocodeCatalog.Port?
     @FocusState private var searchFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let resultLimit = 100
 
@@ -43,7 +44,7 @@ struct PortUnlocodeToolView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(AppTheme.textSecondary)
@@ -68,12 +69,14 @@ struct PortUnlocodeToolView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 .buttonStyle(.plain)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityLabel("Clear search")
                 .accessibilityIdentifier("portUnlocode.search.clear")
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .frame(minHeight: 48)
         .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -269,7 +272,8 @@ struct PortUnlocodeToolView: View {
                     Text(port.name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(port.placeLine)
                     .font(.caption)
@@ -328,15 +332,30 @@ struct PortUnlocodeToolView: View {
 
     private func detailRow(_ label: String, _ value: String, identifier: String) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(label)
-                    .foregroundStyle(AppTheme.textSecondary)
-                Spacer(minLength: 12)
-                Text(value)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier(identifier)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Text(value)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier(identifier)
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(label)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Spacer(minLength: 12)
+                        Text(value)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier(identifier)
+                    }
+                }
             }
             .font(.subheadline)
             .padding(.vertical, 11)
