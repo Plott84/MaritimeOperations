@@ -74,17 +74,11 @@ struct ROVBookView: View {
         .navigationTitle("ROV")
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingAdd = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("New ROV entry")
-                .accessibilityIdentifier("navAddROVEntry")
-            }
-        }
+        .railUtilityAdd(
+            identifier: "navAddROVEntry",
+            accessibilityLabel: "New ROV entry",
+            action: { showingAdd = true }
+        )
         .sheet(isPresented: $showingAdd) {
             AddROVEntryView()
         }

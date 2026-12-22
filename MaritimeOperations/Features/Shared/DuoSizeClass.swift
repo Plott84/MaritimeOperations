@@ -11,9 +11,10 @@ import SwiftUI
 /// pass does not use it and does not raise the deployment target. Home and
 /// Export use a size-class column split. Tools and Entries use
 /// `NavigationSplitView`. Tabs stay Main · Entries · Tools · Export.
-/// Compact width whose trailing safe-area inset leads the leading inset by
-/// at least 44 pt (folded Duo outer screen) draws those tabs in that strip.
-/// Every other geometry keeps the bottom bar. The tab title is Entries, never Log.
+/// A trailing safe-area inset that leads the leading inset by at least 44 pt
+/// (folded and unfolded Duo) draws those tabs in that strip. Size class does
+/// not decide the chrome. Every other geometry keeps the bottom bar.
+/// The tab title is Entries, never Log.
 ///
 /// Layout does not read device names, idiom, orientation, or `UIScreen.main`,
 /// and it does not compare the scene to an inferred Duo canvas size.

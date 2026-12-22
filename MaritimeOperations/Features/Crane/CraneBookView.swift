@@ -78,17 +78,11 @@ struct CraneBookView: View {
         .navigationTitle("Crane")
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingAdd = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("New crane entry")
-                .accessibilityIdentifier("navAddCraneEntry")
-            }
-        }
+        .railUtilityAdd(
+            identifier: "navAddCraneEntry",
+            accessibilityLabel: "New crane entry",
+            action: { showingAdd = true }
+        )
         .sheet(isPresented: $showingAdd) {
             AddCraneEntryView()
         }

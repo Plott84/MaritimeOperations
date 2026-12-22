@@ -13,6 +13,8 @@ struct MainView: View {
     @AppStorage(DPDaysSettings.certificateKey) private var certificateISO = ""
     @AppStorage("dp.oldHoursText") private var oldHoursText = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.tabChromeLayout) private var tabChromeLayout
+    @Environment(\.tabUtilityActions) private var utilities
     @Bindable var session: ActiveDPSessionStore
     var onOpenRigMoves: () -> Void
     var onOpenBook: (LogBook) -> Void = { _ in }
@@ -39,6 +41,20 @@ struct MainView: View {
         Binding(get: { books }, set: { store($0) })
     }
 
+    /// Duo rail owns Books and Settings. Standard iPhones keep the toolbar buttons.
+    private func syncRailUtilities() {
+        guard tabChromeLayout == .rail else {
+            utilities.clearMain()
+            return
+        }
+        utilities.publishMain(
+            booksLabel: books.voiceLabel,
+            booksHint: HomeBook.changeHint,
+            onBooks: { showHomeBookPicker = true },
+            onSettings: { showDPDaysSettings = true }
+        )
+    }
+
     /// Secondary is written first so a swap does not briefly store the same book twice.
     private func store(_ next: HomeBooks) {
         let normalized = HomeBooks(primary: next.primary, secondary: next.secondary)
@@ -63,17 +79,23 @@ struct MainView: View {
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    showDPDaysSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
+            if tabChromeLayout != .rail {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showDPDaysSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("mainSettings")
+                    HomeBookStarButton(books: books) { showHomeBookPicker = true }
                 }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("mainSettings")
-                HomeBookStarButton(books: books) { showHomeBookPicker = true }
             }
         }
+        .onAppear(perform: syncRailUtilities)
+        .onDisappear { utilities.clearMain() }
+        .onChange(of: tabChromeLayout) { _, _ in syncRailUtilities() }
+        .onChange(of: books) { _, _ in syncRailUtilities() }
         .navigationDestination(isPresented: $showDPDaysSettings) {
             DPDaysSettingsView()
         }
