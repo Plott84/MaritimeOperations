@@ -5,7 +5,9 @@ import SwiftUI
 /// Offline UN/LOCODE port lookup. Map pin only when the file has lat and lon.
 struct PortUnlocodeToolView: View {
     @State private var model = PortUnlocodeToolModel()
+    @State private var reportPort: PortUnlocodeCatalog.Port?
     @FocusState private var searchFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let resultLimit = 100
 
@@ -32,6 +34,9 @@ struct PortUnlocodeToolView: View {
             if !q.isEmpty { ToolLastResultStore().save("Searched", for: .portUnlocode) }
         }
         .task { model.loadIfNeeded() }
+        .sheet(item: $reportPort) { port in
+            PortInfoReportSheet(portName: port.name, portCode: port.code)
+        }
         .onChange(of: searchFocused) { _, focused in
             if focused { model.selectedID = nil }
         }
@@ -39,7 +44,7 @@ struct PortUnlocodeToolView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(AppTheme.textSecondary)
@@ -64,12 +69,14 @@ struct PortUnlocodeToolView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 .buttonStyle(.plain)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityLabel("Clear search")
                 .accessibilityIdentifier("portUnlocode.search.clear")
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .frame(minHeight: 48)
         .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -265,12 +272,14 @@ struct PortUnlocodeToolView: View {
                     Text(port.name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(port.placeLine)
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
@@ -302,6 +311,8 @@ struct PortUnlocodeToolView: View {
                     detailRow("Function", PortUnlocodeCatalog.functionLabel, identifier: "portUnlocode.function")
                 }
                 .padding(.top, 8)
+                reportPortButton(port)
+                    .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -309,17 +320,43 @@ struct PortUnlocodeToolView: View {
         .accessibilityIdentifier("portUnlocode.selected")
     }
 
+    private func reportPortButton(_ port: PortUnlocodeCatalog.Port) -> some View {
+        Button {
+            reportPort = port
+        } label: {
+            Text("Report port info")
+        }
+        .buttonStyle(PortReportHitButtonStyle(foreground: AppTheme.teal, fill: nil, alignment: .leading))
+        .accessibilityLabel("Report port info")
+        .accessibilityIdentifier("portUnlocode.report")
+    }
+
     private func detailRow(_ label: String, _ value: String, identifier: String) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(label)
-                    .foregroundStyle(AppTheme.textSecondary)
-                Spacer(minLength: 12)
-                Text(value)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier(identifier)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Text(value)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier(identifier)
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(label)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Spacer(minLength: 12)
+                        Text(value)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityIdentifier(identifier)
+                    }
+                }
             }
             .font(.subheadline)
             .padding(.vertical, 11)
