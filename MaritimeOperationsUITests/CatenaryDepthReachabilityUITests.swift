@@ -100,11 +100,18 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
         let tile = app.descendants(matching: .any)["toolTile.catenary"]
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "Catenary tile missing")
         scrollUntilClear(app, element: tile)
-        XCTAssertLessThanOrEqual(
-            tile.frame.maxY,
-            tabGlassTop(app) + 0.5,
-            "Catenary tile maxY \(tile.frame.maxY) is still under the tab bar \(tabGlassTop(app))"
-        )
+        if let rail = sideRailFrame(app) {
+            XCTAssertFalse(
+                tile.frame.intersects(rail),
+                "Catenary tile \(tile.frame) overlaps the tab rail \(rail)"
+            )
+        } else {
+            XCTAssertLessThanOrEqual(
+                tile.frame.maxY,
+                tabGlassTop(app) + 0.5,
+                "Catenary tile maxY \(tile.frame.maxY) is still under the tab bar \(tabGlassTop(app))"
+            )
+        }
         tile.tap()
         XCTAssertTrue(app.navigationBars["Catenary"].waitForExistence(timeout: 5))
         assertStillOnCatenary(app, context: "Opening Catenary left Tools")
@@ -118,9 +125,12 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
         XCTAssertFalse(app.buttons["tab_log"].isSelected, "\(context): Entries tab is selected", file: file, line: line)
     }
 
+    /// Bottom bar and the right rail both expose `tab_*`. Each one has to be on screen.
     private func assertFourTabs(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         for identifier in ["tab_main", "tab_log", "tab_tools", "tab_export"] {
-            XCTAssertTrue(app.buttons[identifier].exists, "Missing \(identifier)", file: file, line: line)
+            let tab = app.buttons[identifier]
+            XCTAssertTrue(tab.waitForExistence(timeout: 5), "Missing \(identifier)", file: file, line: line)
+            XCTAssertTrue(tab.isHittable, "\(identifier) is not on screen", file: file, line: line)
         }
     }
 
@@ -208,10 +218,32 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
 
     // MARK: - Visibility
 
-    /// Capsule top. `FloatingTabBar` pads 6 pt above the buttons before `glassEffect`.
-    /// The buttons keep `tab_*`; the bar itself has no identifier.
+    /// Capsule top of the bottom bar. `FloatingTabBar` pads 6 pt above the buttons
+    /// before `glassEffect`. The buttons keep `tab_*`; the bar itself has no identifier.
+    /// Not used when the tabs are stacked in the trailing rail.
     private func tabGlassTop(_ app: XCUIApplication) -> CGFloat {
         tabButtonTop(app) - 6
+    }
+
+    /// The tab buttons stacked in the trailing strip. Nil while they sit in the bottom bar,
+    /// so the vertical glass check is unchanged on every other iPhone.
+    private func sideRailFrame(_ app: XCUIApplication) -> CGRect? {
+        let frames = ["tab_main", "tab_log", "tab_tools", "tab_export"].compactMap { id -> CGRect? in
+            let button = app.buttons[id]
+            guard button.exists else { return nil }
+            let frame = button.frame
+            guard frame.width > 1, frame.height > 1 else { return nil }
+            return frame
+        }
+        guard frames.count >= 2 else { return nil }
+        let minX = frames.map(\.minX).min() ?? 0
+        let maxX = frames.map(\.maxX).max() ?? 0
+        let minY = frames.map(\.minY).min() ?? 0
+        let maxY = frames.map(\.maxY).max() ?? 0
+        // Bottom bar is a wide row. The rail is a tall column.
+        guard (maxY - minY) > (maxX - minX) else { return nil }
+        // Pill padding is 6 pt vertical and 4 pt horizontal, plus the border.
+        return CGRect(x: minX - 8, y: minY - 10, width: (maxX - minX) + 16, height: (maxY - minY) + 20)
     }
 
     private func contentTop(_ app: XCUIApplication) -> CGFloat {
@@ -238,7 +270,11 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
         let floor = contentTop(app)
         let buttonTop = tabButtonTop(app)
         XCTAssertGreaterThan(floor, 40, "Navigation bar has no usable frame", file: file, line: line)
-        XCTAssertGreaterThan(buttonTop, floor, "Tab buttons have no usable frame below the navigation bar", file: file, line: line)
+        if sideRailFrame(app) == nil {
+            XCTAssertGreaterThan(buttonTop, floor, "Tab buttons have no usable frame below the navigation bar", file: file, line: line)
+        } else {
+            XCTAssertGreaterThan(buttonTop, 0, "Tab rail has no usable frame", file: file, line: line)
+        }
         XCTAssertTrue(
             rowIsClear(row, app: app, keyboard: keyboard),
             "\(context). isHittable is not acceptance. \(geometry(app, label: row.label, field: row.field, unit: row.unit, keyboard: keyboard))",
@@ -248,15 +284,28 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
     }
 
     private func rowIsClear(_ row: DepthRow, app: XCUIApplication, keyboard: XCUIElement?) -> Bool {
-        let floor = contentTop(app)
-        let ceiling = obscuringTop(app, keyboard: keyboard)
-        return row.parts.allSatisfy { part in
-            let frame = part.element.frame
-            return frame.width > 1
-                && frame.height > 1
-                && frame.minY >= floor - 0.5
-                && frame.maxY <= ceiling + 0.5
+        row.parts.allSatisfy { clearsChrome($0.element.frame, app: app, keyboard: keyboard) }
+    }
+
+    /// Bottom bar: the row stays above the glass. Side rail: the row stays out of the
+    /// rail’s frame. The keyboard still closes the bottom of the column in both cases.
+    private func clearsChrome(_ frame: CGRect, app: XCUIApplication, keyboard: XCUIElement?) -> Bool {
+        guard frame.width > 1, frame.height > 1 else { return false }
+        guard frame.minY >= contentTop(app) - 0.5 else { return false }
+        if let rail = sideRailFrame(app) {
+            if frame.intersects(rail) { return false }
+            if let keyboard, keyboardObscures(app, keyboard) {
+                return frame.maxY <= keyboard.frame.minY + 0.5
+            }
+            return true
         }
+        return frame.maxY <= obscuringTop(app, keyboard: keyboard) + 0.5
+    }
+
+    private func keyboardObscures(_ app: XCUIApplication, _ keyboard: XCUIElement) -> Bool {
+        guard keyboard.exists else { return false }
+        let top = keyboard.frame.minY
+        return top > contentTop(app) + 40 && keyboard.frame.height > 100
     }
 
     private func obscuringTop(_ app: XCUIApplication, keyboard: XCUIElement?) -> CGFloat {
@@ -309,15 +358,10 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
         }
     }
 
-    /// Scroll one element fully into the band above the tab bar. Used for the Catenary tile.
+    /// Scroll one element fully into the open column. Above the bottom bar, or clear of the rail.
     private func scrollUntilClear(_ app: XCUIApplication, element: XCUIElement) {
         for _ in 0..<12 {
-            let frame = element.frame
-            if frame.height > 1,
-               frame.minY >= contentTop(app) - 0.5,
-               frame.maxY <= tabGlassTop(app) + 0.5 {
-                return
-            }
+            if clearsChrome(element.frame, app: app, keyboard: nil) { return }
             guard drag(app, up: true, watching: element) else { return }
         }
     }
@@ -328,14 +372,17 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
     private func drag(_ app: XCUIApplication, up: Bool, watching element: XCUIElement) -> Bool {
         let before = element.frame.maxY
         let top = contentTop(app) + 24
-        let bottom = tabGlassTop(app) - 24
+        // Stay in the open column. On the rail the old ceiling was the rail’s top, so the drag had no room.
+        let rail = sideRailFrame(app)
+        let bottom = (rail == nil ? tabGlassTop(app) : app.frame.maxY) - 24
         guard bottom - top > 80 else { return false }
         let travel = min(160, bottom - top - 16)
         let startY = up ? bottom - 8 : top + 8
         let endY = up ? startY - travel : startY + travel
+        let x = rail.map { max(24, $0.minX * 0.5) } ?? app.frame.midX
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: startY))
-        let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: endY))
+        let start = origin.withOffset(CGVector(dx: x, dy: startY))
+        let end = origin.withOffset(CGVector(dx: x, dy: endY))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         _ = waitUntil(timeout: 1.2) {
             abs(element.frame.maxY - before) >= 0.5

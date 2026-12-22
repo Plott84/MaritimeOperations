@@ -42,7 +42,20 @@ struct AddCraneEntryView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
-    @FocusState private var focusedField: Bool
+    /// One case per text field so the scroll view can bring the focused one above the keyboard.
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case vessel
+        case craneName
+        case craneTypeOther
+        case fieldArea
+        case hours
+        case wireOut
+        case wind
+        case wave
+        case remarks
+    }
 
     init(existing: CraneEntry? = nil) {
         self.existing = existing
@@ -75,8 +88,7 @@ struct AddCraneEntryView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppCanvas()
+            ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         LogFormBookHeader(book: .crane)
@@ -94,9 +106,12 @@ struct AddCraneEntryView: View {
                     }
                     .padding(16)
                     .padding(.bottom, 24)
+                    .scrollTargetLayout()
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .scrollToFocusedField(focusedField, proxy: proxy)
             }
+            .background { AppCanvas() }
             .navigationTitle(existing == nil ? "New crane entry" : "Edit crane entry")
             .navigationBarTitleDisplayMode(.inline)
             .pinnedEntrySheetNavigation()
@@ -113,7 +128,7 @@ struct AddCraneEntryView: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { focusedField = false }
+                    Button("Done") { focusedField = nil }
                         .accessibilityIdentifier("craneKeyboardDone")
                 }
             }
@@ -133,7 +148,8 @@ struct AddCraneEntryView: View {
 
     private var jobCard: some View {
         AHSectionCard(title: "Job", systemImage: "ferry") {
-            LogVesselRow(vessel: $vessel, shipNames: shipNames, idPrefix: "crane", focus: $focusedField)
+            LogVesselRow(vessel: $vessel, shipNames: shipNames, idPrefix: "crane", focus: $focusedField, field: .vessel)
+                .id(Field.vessel)
             LogPositionRow(raw: $rank, options: BookPositions.crane, idPrefix: "crane")
             AHFieldRow(title: "Under training") {
                 Toggle("Under training", isOn: $underTraining)
@@ -142,7 +158,8 @@ struct AddCraneEntryView: View {
                     .accessibilityIdentifier("craneUnderTraining")
             }
             AHFieldRow(title: "Crane") {
-                LogInlineTextField(title: "Crane", text: $craneName, identifier: "craneName", focus: $focusedField)
+                LogInlineTextField(title: "Crane", text: $craneName, identifier: "craneName", focus: $focusedField, field: .craneName)
+                    .id(Field.craneName)
             }
             AHFieldRow(title: "Crane type") {
                 LogMenuPicker(
@@ -155,14 +172,16 @@ struct AddCraneEntryView: View {
                 )
             }
             if craneType?.isOther == true {
-                LogOtherTextRow(title: "Other crane type", text: $craneTypeOther, identifier: "craneTypeOther", focus: $focusedField)
+                LogOtherTextRow(title: "Other crane type", text: $craneTypeOther, identifier: "craneTypeOther", focus: $focusedField, field: .craneTypeOther)
+                    .id(Field.craneTypeOther)
             }
             if let missingOther {
                 LogFieldNote(text: LogOtherText.message(for: missingOther))
                     .accessibilityIdentifier("craneOtherNeeded")
             }
             AHFieldRow(title: "Field or area", showsDivider: false) {
-                LogInlineTextField(title: "Field or area", text: $fieldArea, identifier: "craneFieldArea", focus: $focusedField)
+                LogInlineTextField(title: "Field or area", text: $fieldArea, identifier: "craneFieldArea", focus: $focusedField, field: .fieldArea)
+                    .id(Field.fieldArea)
             }
             LogFieldNote(text: "Name only. No coordinates.")
         }
@@ -174,8 +193,9 @@ struct AddCraneEntryView: View {
         AHSectionCard(title: "Lifts", systemImage: "checklist") {
             AHValueTile(title: "Hours operated") {
                 AHNumberField(title: "Hours operated", unit: "h", spokenUnit: "hours", text: $hoursText, identifier: "craneHoursOperated")
-                    .focused($focusedField)
+                    .focused($focusedField, equals: .hours)
             }
+            .id(Field.hours)
             LogFieldNote(text: "Your own time at the controls, not the shift length.")
                 .padding(.top, 2)
 
@@ -205,8 +225,9 @@ struct AddCraneEntryView: View {
                     identifier: "craneWireOut",
                     spokenValue: CraneLiftWeight.spokenWireField(wireOutText)
                 )
-                .focused($focusedField)
+                .focused($focusedField, equals: .wireOut)
             }
+            .id(Field.wireOut)
             .padding(.top, 12)
             LogFieldNote(text: CraneLiftWeight.wireCaption)
                 .padding(.top, 2)
@@ -275,7 +296,8 @@ struct AddCraneEntryView: View {
             LogFieldNote(text: "Your own observation.")
                 .padding(.top, 2)
 
-            LogRemarksField(text: $remarks, identifier: "craneRemarks", focus: $focusedField)
+            LogRemarksField(text: $remarks, identifier: "craneRemarks", focus: $focusedField, field: .remarks)
+                .id(Field.remarks)
         }
     }
 
@@ -298,6 +320,7 @@ struct AddCraneEntryView: View {
                 windTile
                 waveTile
             }
+            .scrollTargetLayout()
         } else {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
@@ -305,21 +328,24 @@ struct AddCraneEntryView: View {
                     waveTile
                 }
             }
+            .scrollTargetLayout()
         }
     }
 
     private var windTile: some View {
         AHValueTile(title: "Wind") {
             AHNumberField(title: "Wind", unit: "m/s", spokenUnit: "metres per second", text: $windText, identifier: "craneWind")
-                .focused($focusedField)
+                .focused($focusedField, equals: .wind)
         }
+        .id(Field.wind)
     }
 
     private var waveTile: some View {
         AHValueTile(title: "Wave height (Hs)") {
             AHNumberField(title: "Wave height", unit: "m", spokenUnit: "metres", text: $waveHeightText, identifier: "craneWaveHeight")
-                .focused($focusedField)
+                .focused($focusedField, equals: .wave)
         }
+        .id(Field.wave)
     }
 
     // MARK: Prefill and save

@@ -9,6 +9,7 @@ struct ExportStickyFooter: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.floatingTabBarSuppressed) private var tabBarSuppressed
 
     var body: some View {
         buttons
@@ -22,10 +23,16 @@ struct ExportStickyFooter: View {
             }
     }
 
-    /// The export screen still draws under the tab bar, so the bar’s height
-    /// is padding under the 8 pt gap. Measured once RootView has laid the bar out.
+    /// The export screen still draws under the bottom bar, so the bar’s height
+    /// is padding under the 8 pt gap. Measured once the bar has laid out.
+    /// The right rail suppresses that padding: Share and Print stay on the
+    /// bottom of the content column, beside the strip, not under the rail.
     private var tabClearance: CGFloat {
-        ExportFooterMetrics.resolvedTabBarHeight(tabBarHeight)
+        TabBarClearance.reserved(
+            suppressed: tabBarSuppressed,
+            measured: tabBarHeight,
+            fallback: ExportFooterMetrics.tabBarFallback
+        )
     }
 
     private var buttons: some View {

@@ -120,6 +120,10 @@ struct ToolResultRow: View {
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
     }
 }

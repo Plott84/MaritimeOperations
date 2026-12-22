@@ -7,12 +7,13 @@ import SwiftUI
 /// compact×compact landscape. Vertical size class is an input so a regular
 /// vertical size on its own never opens the split.
 ///
-/// Deployment is iOS 26.2. `ArrangementView` and the Duo right-edge tab strip
-/// need the iOS 27.1 SDK, so this pass does not use them and does not raise
-/// the deployment target. Home and Export use a size-class column split.
-/// Tools and Entries use `NavigationSplitView`. Tabs stay the Soft C bottom
-/// bar (Main · Entries · Tools · Export) at every size class. The tab title
-/// is Entries, never Log.
+/// Deployment is iOS 26.2. `ArrangementView` needs the iOS 27.1 SDK, so this
+/// pass does not use it and does not raise the deployment target. Home and
+/// Export use a size-class column split. Tools and Entries use
+/// `NavigationSplitView`. Tabs stay Main · Entries · Tools · Export.
+/// Compact width whose trailing safe-area inset leads the leading inset by
+/// at least 44 pt (folded Duo outer screen) draws those tabs in that strip.
+/// Every other geometry keeps the bottom bar. The tab title is Entries, never Log.
 ///
 /// Layout does not read device names, idiom, orientation, or `UIScreen.main`,
 /// and it does not compare the scene to an inferred Duo canvas size.
