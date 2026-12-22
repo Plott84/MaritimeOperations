@@ -92,9 +92,9 @@ struct ExportView: View {
             AppCanvas()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    ExportDateRangeCard(filter: $dateFilter, earliestEntry: earliestEntry)
                     booksCard
                     includedLine
-                    dateRangeCard
                     previewCard
                     listActionsCard
                     disclaimerCard
@@ -106,7 +106,7 @@ struct ExportView: View {
         }
     }
 
-    /// Regular width. Left: books and date range. Right: preview, Copy summary, Import, disclaimer.
+    /// Regular width. Left: date range, then books. Right: preview, Copy summary, Import, disclaimer.
     /// Share and Print stay in the shared footer.
     private var exportSplit: some View {
         ZStack {
@@ -119,9 +119,9 @@ struct ExportView: View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    ExportDateRangeCard(filter: $dateFilter, earliestEntry: earliestEntry)
                     booksCard
                     includedLine
-                    dateRangeCard
                 }
                 .padding(.horizontal, ExportFooterMetrics.sidePadding)
                 .padding(.top, 8)
@@ -228,90 +228,6 @@ struct ExportView: View {
             .foregroundStyle(ExportTokens.secondary)
             .padding(.horizontal, 4)
             .accessibilityLabel("Including \(books.includedSummary)")
-    }
-
-    // MARK: - Date range
-
-    private var dateRangeCard: some View {
-        ExportSolidCard {
-            ExportEyebrow(title: "DATE RANGE", systemImage: "calendar")
-            dateRow(label: "From", date: $dateFilter.from, isFrom: true)
-            dateRow(label: "To", date: $dateFilter.to, isFrom: false)
-            Text("Quick range")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(ExportTokens.secondary)
-                .padding(.top, 10)
-            HStack(spacing: 7) {
-                ForEach(ExportQuickRange.allCases) { range in
-                    chip(range)
-                }
-            }
-            Text("All time clears the date filter.")
-                .font(.caption2)
-                .foregroundStyle(ExportTokens.secondary)
-                .padding(.top, 6)
-        }
-    }
-
-    private func dateRow(label: String, date: Binding<Date?>, isFrom: Bool) -> some View {
-        HStack {
-            Text(label)
-                .font(.body.weight(.medium))
-                .foregroundStyle(ExportTokens.secondary)
-            Spacer()
-            if dateFilter.isAllTime {
-                Text("All")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(ExportTokens.text)
-                    .accessibilityLabel("\(label) All")
-            } else if let value = date.wrappedValue {
-                DatePicker(
-                    label,
-                    selection: Binding(
-                        get: { value },
-                        set: { newValue in
-                            date.wrappedValue = Calendar.current.startOfDay(for: newValue)
-                            dateFilter.quickRange = nil
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .colorScheme(.dark)
-                .datePickerChrome()
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(isFrom ? "exportFromDate" : "exportToDate")
-            } else {
-                Text("All")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(ExportTokens.text)
-            }
-        }
-        .padding(.vertical, 6)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(ExportTokens.cardBorder)
-                .frame(height: 1)
-        }
-    }
-
-    private func chip(_ range: ExportQuickRange) -> some View {
-        let on = dateFilter.quickRange == range
-        return Button {
-            dateFilter = ExportDateFilter.applied(range, earliestEntry: earliestEntry)
-        } label: {
-            Text(range.title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .foregroundStyle(on ? AppTheme.onTeal : ExportTokens.secondary)
-                .background(on ? AppTheme.teal : ExportTokens.chipFill, in: Capsule())
-                .overlay(Capsule().stroke(on ? AppTheme.teal : ExportTokens.fieldBorder, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(range.title)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("exportChip_\(range.rawValue)")
     }
 
     // MARK: - Preview
