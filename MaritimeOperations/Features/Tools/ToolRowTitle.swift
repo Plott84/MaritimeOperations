@@ -31,5 +31,7 @@ struct ToolRowTitle: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
     }
 }
