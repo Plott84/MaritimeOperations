@@ -3,7 +3,7 @@ import SwiftUI
 extension CGFloat {
     /// Width or height safe to pass to `.frame`. Negative and non-finite values become 0.
     var layoutDimension: CGFloat {
-        isFinite ? max(0, self) : 0
+        isFinite ? Swift.max(0, self) : 0
     }
 }
 
