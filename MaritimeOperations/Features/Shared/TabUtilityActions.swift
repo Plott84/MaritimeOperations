@@ -17,7 +17,6 @@ final class TabUtilityActions {
         onBooks: @escaping () -> Void,
         onSettings: @escaping () -> Void
     ) {
-        showsMainUtilities = true
         booksAccessibilityLabel = booksLabel
         booksAccessibilityHint = booksHint
         self.onBooks = onBooks
@@ -25,10 +24,15 @@ final class TabUtilityActions {
     }
 
     func clearMain() {
-        showsMainUtilities = false
         onBooks = nil
         onSettings = nil
         booksAccessibilityHint = nil
+    }
+
+    /// Main owns Books and Settings. Visibility follows the selected tab so a
+    /// NavigationStack disappear cannot hide the utility pill.
+    func syncMainVisibility(layout: TabChromeLayout, selection: AppTab) {
+        showsMainUtilities = layout == .rail && selection == .main
     }
 
     func publishAdd(_ add: TabUtilityAdd) {
@@ -94,9 +98,31 @@ nonisolated enum TabUtilityRail: Equatable {
     }
 }
 
+private struct TabChromeLayoutKey: EnvironmentKey {
+    static let defaultValue: TabChromeLayout = .bottomBar
+}
+
+private struct TabUtilityActionsKey: EnvironmentKey {
+    static let defaultValue = TabUtilityActions()
+}
+
 extension EnvironmentValues {
-    @Entry var tabChromeLayout: TabChromeLayout = .bottomBar
-    @Entry var tabUtilityActions: TabUtilityActions = TabUtilityActions()
+    var tabChromeLayout: TabChromeLayout {
+        get { self[TabChromeLayoutKey.self] }
+        set { self[TabChromeLayoutKey.self] = newValue }
+    }
+
+    var tabUtilityActions: TabUtilityActions {
+        get { self[TabUtilityActionsKey.self] }
+        set { self[TabUtilityActionsKey.self] = newValue }
+    }
+}
+
+extension TabUtilityRail {
+    /// Main rail always shows Books and Settings. Add is independent.
+    static func showsMainUtilities(layout: TabChromeLayout, selection: AppTab) -> Bool {
+        layout == .rail && selection == .main
+    }
 }
 
 extension View {

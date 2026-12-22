@@ -189,6 +189,62 @@ nonisolated enum TabRailPlacement {
     static func anchoredTop(containerHeight: CGFloat, bottom: CGFloat, railHeight: CGFloat) -> CGFloat {
         anchoredMaxY(containerHeight: containerHeight, bottom: bottom) - railHeight
     }
+
+    /// Window x of the trailing-strip centre. Folded Duo is 466 − 42 = 424.
+    /// This is the window edge, not the safe-area edge.
+    static func stripCenterX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        trailingOnRight
+            ? containerWidth - trailing / 2
+            : trailing / 2
+    }
+
+    /// Leading edge of the 64 pt pill centred in the window trailing strip.
+    static func pillMinX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        stripCenterX(
+            containerWidth: containerWidth,
+            trailing: trailing,
+            trailingOnRight: trailingOnRight
+        ) - TabRailMetrics.width / 2
+    }
+
+    /// The trailing-strip overlay occupies the window strip, `x = width − trailing`.
+    /// Aligning it to a safe-area-constrained parent shifts it left by `trailing`.
+    static func overlayMinX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        trailingOnRight ? (containerWidth - trailing).layoutDimension : 0
+    }
+
+    /// How far to shift a chrome-aligned rail so it sits on the window edge.
+    /// A safe-area host on folded Duo yields +84. A full-window host yields 0.
+    static func windowEdgeOffset(
+        containerWidth: CGFloat,
+        hostMinX: CGFloat,
+        hostMaxX: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        guard containerWidth > 1 else {
+            return trailingOnRight ? trailing : -trailing
+        }
+        if hostMaxX <= 1, hostMinX == 0 {
+            return trailingOnRight ? trailing : -trailing
+        }
+        if trailingOnRight {
+            return containerWidth - hostMaxX
+        }
+        return -hostMinX
+    }
 }
 
 /// Upper utility pill sits below the system cluster in the trailing strip.

@@ -5,6 +5,22 @@ import Testing
 struct TabUtilityRailTests {
     @Test func mainRailShowsBooksThenSettings() {
         #expect(TabUtilityRail.items(showsAdd: false, showsMainUtilities: true) == [.books, .settings])
+        #expect(TabUtilityRail.showsMainUtilities(layout: .rail, selection: .main))
+        #expect(!TabUtilityRail.showsMainUtilities(layout: .rail, selection: .log))
+        #expect(!TabUtilityRail.showsMainUtilities(layout: .bottomBar, selection: .main))
+    }
+
+    @Test func mainVisibilityFollowsTheSelectedTabNotViewLifecycle() {
+        let utilities = TabUtilityActions()
+        utilities.syncMainVisibility(layout: .rail, selection: .main)
+        #expect(utilities.showsMainUtilities)
+        #expect(TabUtilityRail.items(showsAdd: false, showsMainUtilities: utilities.showsMainUtilities) == [.books, .settings])
+        utilities.clearMain()
+        #expect(utilities.showsMainUtilities)
+        utilities.syncMainVisibility(layout: .rail, selection: .tools)
+        #expect(!utilities.showsMainUtilities)
+        utilities.syncMainVisibility(layout: .bottomBar, selection: .main)
+        #expect(!utilities.showsMainUtilities)
     }
 
     @Test func addSitsAboveBooksAndSettings() {

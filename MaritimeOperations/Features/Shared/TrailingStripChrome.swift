@@ -1,6 +1,13 @@
 import SwiftUI
 
 /// Trailing-strip overlay: utility pill under the system cluster, tab rail at the bottom.
+///
+/// Horizontal: PR #40 placement. TabChrome aligns this to the trailing edge and
+/// ignores only the trailing safe area, then `(inset − 64) / 2` centres the pills
+/// in the window strip. Folded Duo is x 392–456, midX 424.
+///
+/// Vertical: window coordinates minus the hosting origin, so the utility pill
+/// starts below the system cluster and the tab rail stays bottom-anchored.
 /// Spacer gaps do not take hits, so toolbar Back / + and content stay reachable.
 struct TrailingStripChrome: View {
     @Binding var selection: AppTab
@@ -11,11 +18,7 @@ struct TrailingStripChrome: View {
     @State private var railHeight = TabUtilityPlacement.estimatedHeight(itemCount: AppTab.allCases.count)
     @State private var utilityHeight: CGFloat = 0
 
-    private var stripWidth: CGFloat {
-        max(snapshot.trailing.layoutDimension, TabRailMetrics.width)
-    }
-
-    /// (trailing inset − rail width) / 2. Centres the 64 pt pills in the strip.
+    /// (trailing inset − rail width) / 2. On a 466 pt window with an 84 pt strip this is 10.
     private var stripMargin: CGFloat {
         ((snapshot.trailing - TabRailMetrics.width) / 2).layoutDimension
     }
@@ -27,8 +30,13 @@ struct TrailingStripChrome: View {
         )
     }
 
-    private var utilityTop: CGFloat {
-        TabUtilityPlacement.top(windowTop: snapshot.top)
+    /// Overlay-local y of the utility pill. Window y is `max(top + 16, 190)`.
+    private var utilityTopGap: CGFloat {
+        (TabUtilityPlacement.top(windowTop: snapshot.top) - snapshot.originY).layoutDimension
+    }
+
+    private var overlayHeight: CGFloat {
+        (snapshot.container.height - snapshot.originY).layoutDimension
     }
 
     private var utilityAvailable: CGFloat {
@@ -43,7 +51,7 @@ struct TrailingStripChrome: View {
     private var railAvailable: CGFloat {
         let floor = utilityItems.isEmpty
             ? snapshot.top.layoutDimension
-            : utilityTop + max(utilityHeight, 1) + TabRailMetrics.utilityRailGap
+            : TabUtilityPlacement.top(windowTop: snapshot.top) + max(utilityHeight, 1) + TabRailMetrics.utilityRailGap
         return (
             TabRailPlacement.anchoredMaxY(
                 containerHeight: snapshot.container.height,
@@ -61,30 +69,9 @@ struct TrailingStripChrome: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            if snapshot.trailingOnRight {
-                Spacer(minLength: 0)
-                    .allowsHitTesting(false)
-            }
-            pillColumn
-            if !snapshot.trailingOnRight {
-                Spacer(minLength: 0)
-                    .allowsHitTesting(false)
-            }
-        }
-        .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
-        .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
-        .frame(width: stripWidth, height: snapshot.container.height.layoutDimension, alignment: .top)
-        .background(Color.clear.allowsHitTesting(false))
-        .opacity(showsChrome ? 1 : 0)
-        .allowsHitTesting(showsChrome)
-        .accessibilitySortPriority(0)
-    }
-
-    private var pillColumn: some View {
         VStack(spacing: 0) {
             Color.clear
-                .frame(width: TabRailMetrics.width, height: utilityTop)
+                .frame(width: TabRailMetrics.width, height: utilityItems.isEmpty ? 0 : utilityTopGap)
                 .allowsHitTesting(false)
             if !utilityItems.isEmpty {
                 UtilityRail(items: utilityItems, utilities: utilities)
@@ -123,6 +110,11 @@ struct TrailingStripChrome: View {
                 )
                 .allowsHitTesting(false)
         }
-        .frame(width: TabRailMetrics.width)
+        .frame(width: TabRailMetrics.width, height: max(overlayHeight, 1), alignment: .top)
+        .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
+        .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
+        .opacity(showsChrome ? 1 : 0)
+        .allowsHitTesting(showsChrome)
+        .accessibilitySortPriority(0)
     }
 }

@@ -42,6 +42,7 @@ struct MainView: View {
     }
 
     /// Duo rail owns Books and Settings. Standard iPhones keep the toolbar buttons.
+    /// Visibility is owned by TabChrome from the selected tab; this only publishes the actions.
     private func syncRailUtilities() {
         guard tabChromeLayout == .rail else {
             utilities.clearMain()
@@ -93,7 +94,6 @@ struct MainView: View {
             }
         }
         .onAppear(perform: syncRailUtilities)
-        .onDisappear { utilities.clearMain() }
         .onChange(of: tabChromeLayout) { _, _ in syncRailUtilities() }
         .onChange(of: books) { _, _ in syncRailUtilities() }
         .navigationDestination(isPresented: $showDPDaysSettings) {

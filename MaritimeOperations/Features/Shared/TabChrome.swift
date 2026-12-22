@@ -12,6 +12,9 @@ struct TabChrome<Content: View>: View {
     @State private var insets = ChromeInsetSnapshot.unknown
     @State private var tabBarHeight: CGFloat = 0
     @State private var utilities = TabUtilityActions()
+    /// Chrome’s frame in window coordinates. Used to shift the rail from the
+    /// safe-area edge into the window trailing strip.
+    @State private var hostFrame: CGRect = .zero
     /// Tools keyboard chrome. Opacity only — never writes `selection`.
     @State private var toolsKeyboardVisible = false
     @State private var toolsKeyboardSheet = false
@@ -30,15 +33,21 @@ struct TabChrome<Content: View>: View {
     }
 
     var body: some View {
-        // The NavigationStack stays in the normal safe area. The rail overlay
-        // ignores the safe area so it can sit in the trailing strip. Spacer
-        // gaps in that overlay do not take hits.
+        // The NavigationStack stays in the normal safe area. Overlay trailing
+        // is the chrome edge, so the rail is shifted by the window-edge gap
+        // into the trailing strip.
         chrome
+            .environment(\.tabChromeLayout, layout)
+            .environment(\.tabUtilityActions, utilities)
             .background {
                 ChromeInsetProbe { incoming in
                     guard incoming != insets else { return }
                     insets = incoming
                 }
+            }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+                guard frame.width > 1, frame != hostFrame else { return }
+                hostFrame = frame
             }
             .overlay(alignment: railEdge) {
                 if layout == .rail {
@@ -48,10 +57,15 @@ struct TabChrome<Content: View>: View {
                         utilities: utilities,
                         showsChrome: showsTabChrome
                     )
-                    .ignoresSafeArea()
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(x: railWindowOffset)
                     .animation(toolsKeyboardAnimation, value: showsTabChrome)
                 }
             }
+            .onAppear(perform: syncUtilityVisibility)
+            .onChange(of: selection) { _, _ in syncUtilityVisibility() }
+            .onChange(of: layout) { _, _ in syncUtilityVisibility() }
+            .onChange(of: insets) { _, _ in syncUtilityVisibility() }
             #if DEBUG
             .overlay(alignment: .topLeading) {
                 if LaunchEnvironment.showsInsetOverlay, insets.container.width > 0 {
@@ -88,6 +102,23 @@ struct TabChrome<Content: View>: View {
         .accessibilitySortPriority(1)
     }
 
+    private func syncUtilityVisibility() {
+        utilities.syncMainVisibility(layout: layout, selection: selection)
+    }
+
+    /// Overlay trailing is the chrome trailing edge. On Duo that edge is the
+    /// safe area, `trailing` points short of the window. Shift by that gap so
+    /// folded Duo lands at midX 424 rather than 340.
+    private var railWindowOffset: CGFloat {
+        TabRailPlacement.windowEdgeOffset(
+            containerWidth: insets.container.width,
+            hostMinX: hostFrame.minX,
+            hostMaxX: hostFrame.maxX,
+            trailing: insets.trailing,
+            trailingOnRight: insets.trailingOnRight
+        )
+    }
+
     /// QA: the bar or rail hides on Tools while the keyboard is up, and returns
     /// after Done on the same tab. Sheets keep the chrome. This does not assign `selection`.
     private var showsTabChrome: Bool {
@@ -113,8 +144,6 @@ struct TabChrome<Content: View>: View {
             .environment(\.floatingTabBarHeight, tabBarHeight)
             .environment(\.floatingTabBarSuppressed, layout == .rail)
             .environment(\.toolsKeyboardClearanceActive, toolsKeyboardClearanceActive)
-            .environment(\.tabChromeLayout, layout)
-            .environment(\.tabUtilityActions, utilities)
             .background {
                 ToolsKeyboardVisibilityAnchor { visible, sheet, animation in
                     toolsKeyboardAnimation = animation

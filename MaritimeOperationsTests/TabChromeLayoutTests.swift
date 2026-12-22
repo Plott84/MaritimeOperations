@@ -68,6 +68,69 @@ struct TabChromeLayoutTests {
         #expect(abs(band.x - expectedX) < 0.001)
         #expect(abs(expectedX - 392) < 0.001)
         #expect(abs((expectedX + TabRailMetrics.width) - 456) < 0.001)
+        #expect(abs(TabRailPlacement.stripCenterX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 424) < 0.001)
+        #expect(abs(TabRailPlacement.pillMinX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 392) < 0.001)
+        #expect(abs(TabRailPlacement.overlayMinX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 382) < 0.001)
+    }
+
+    /// Safe-area trailing alignment puts the pill at midX 340. Window alignment is 424.
+    @Test func foldedRailUsesTheWindowTrailingEdgeNotTheSafeAreaEdge() {
+        let windowMidX = TabRailPlacement.stripCenterX(
+            containerWidth: 466,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        let safeAreaWidth: CGFloat = 466 - 84
+        let misplacedMidX = TabRailPlacement.stripCenterX(
+            containerWidth: safeAreaWidth,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        #expect(abs(windowMidX - 424) < 0.001)
+        #expect(abs(misplacedMidX - 340) < 0.001)
+        #expect(abs(windowMidX - misplacedMidX - 84) < 0.001)
+        #expect(
+            abs(
+                TabRailPlacement.windowEdgeOffset(
+                    containerWidth: 466,
+                    hostMinX: 0,
+                    hostMaxX: 382,
+                    trailing: 84,
+                    trailingOnRight: true
+                ) - 84
+            ) < 0.001
+        )
+        #expect(
+            TabRailPlacement.windowEdgeOffset(
+                containerWidth: 466,
+                hostMinX: 0,
+                hostMaxX: 466,
+                trailing: 84,
+                trailingOnRight: true
+            ) == 0
+        )
+        #expect(
+            abs(
+                TabRailPlacement.windowEdgeOffset(
+                    containerWidth: 951,
+                    hostMinX: 0,
+                    hostMaxX: 867,
+                    trailing: 84,
+                    trailingOnRight: true
+                ) - 84
+            ) < 0.001
+        )
+    }
+
+    @Test func unfoldedDuoWindowCentresTheRailInTheTrailingStrip() {
+        let midX = TabRailPlacement.stripCenterX(
+            containerWidth: 951,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        #expect(abs(midX - 909) < 0.001)
+        #expect(abs(TabRailPlacement.pillMinX(containerWidth: 951, trailing: 84, trailingOnRight: true) - 877) < 0.001)
+        #expect(abs(TabRailPlacement.overlayMinX(containerWidth: 951, trailing: 84, trailingOnRight: true) - 867) < 0.001)
     }
 
     /// Folded Duo is 678 pt tall with a 34 pt bottom inset. The pill’s maxY is 628.

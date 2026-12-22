@@ -35,6 +35,10 @@ final class TabRailPlacementUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
         XCTAssertGreaterThanOrEqual(books.frame.width, 44)
         XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        let tabMidX = app.buttons["tab_main"].frame.midX
+        XCTAssertEqual(books.frame.midX, tabMidX, accuracy: 2)
+        XCTAssertEqual(settings.frame.midX, tabMidX, accuracy: 2)
+        XCTAssertGreaterThan(books.frame.minY, 150, "Books should sit below the system cluster")
     }
 
     /// Back and + sit in the trailing strip on the Crane book. The rail must
