@@ -87,6 +87,91 @@ final class RigMovesUITests: XCTestCase {
 }
 
 extension XCUIElement {
+    /// Tap, then wait until this field has keyboard focus, so the next keys are not
+    /// delivered to whichever field was focused before.
+    /// `hasFocus` is the tvOS focus flag and stays false on iOS. Keyboard focus is
+    /// the KVC key `hasKeyboardFocus` (1 while the field is editing). Each check is
+    /// fresh. Done is only tapped when focus was not reached, because Done clears it.
+    func tapAndWaitForKeyboardFocus(
+        in app: XCUIApplication,
+        timeout: TimeInterval = 4,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        if isKeyboardFocused { return }
+
+        if !isHittable {
+            dismissKeyboardIfNeeded(in: app)
+            swipeUpUntilHittable(in: app)
+        }
+        if isHittable { tap() }
+        if waitForKeyboardFocus(timeout: timeout) { return }
+
+        dismissKeyboardIfNeeded(in: app)
+        swipeUpUntilHittable(in: app)
+        XCTAssertTrue(isHittable, "\(self) is not on screen for a second tap", file: file, line: line)
+        tap()
+        XCTAssertTrue(
+            waitForKeyboardFocus(timeout: timeout),
+            "\(self) did not take keyboard focus",
+            file: file,
+            line: line
+        )
+    }
+
+    /// KVC boxes the flag as a number (1 / 0) or a Bool. Either counts.
+    private var isKeyboardFocused: Bool {
+        switch value(forKey: "hasKeyboardFocus") {
+        case let flag as Bool:
+            return flag
+        case let number as NSNumber:
+            return number.boolValue
+        default:
+            return false
+        }
+    }
+
+    private func waitForKeyboardFocus(timeout: TimeInterval) -> Bool {
+        if isKeyboardFocused { return true }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if isKeyboardFocused { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return isKeyboardFocused
+    }
+
+    /// Wait for the form to scroll the field to centre, then check it sits above the keyboard.
+    func assertSitsAboveTheKeyboard(
+        in app: XCUIApplication,
+        timeout: TimeInterval = 2,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline, frame.maxY > app.keyboards.firstMatch.frame.minY {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertLessThanOrEqual(
+            frame.maxY,
+            keyboard.frame.minY,
+            "\(self) \(frame) is under the keyboard \(keyboard.frame)",
+            file: file,
+            line: line
+        )
+    }
+
+    private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        let done = app.buttons["craneKeyboardDone"]
+        if done.exists, done.isHittable {
+            done.tap()
+            return
+        }
+        app.buttons["Done"].firstMatch.tap()
+    }
+
     /// Scrolls the app up until this element can be tapped (form cards below the fold).
     func swipeUpUntilHittable(in app: XCUIApplication, maxSwipes: Int = 6) {
         var swipes = 0

@@ -608,10 +608,14 @@ enum ImportExchange {
         crane: [CraneEntry],
         calendar: Calendar = .current
     ) throws -> String {
-        let dpRows = books.dp ? dp.filter { filter.contains($0.date, calendar: calendar) } : []
-        let moveRows = books.anchorHandling ? moves.filter { filter.contains($0.date, calendar: calendar) } : []
-        let rovRows = books.rov ? rov.filter { filter.contains($0.date, calendar: calendar) } : []
-        let craneRows = books.crane ? crane.filter { filter.contains($0.date, calendar: calendar) } : []
+        // Same window as the PDF. Membership is ExportPeriod.contains on the start
+        // date (`date`). A watch that crosses midnight stays whole; it is not split.
+        // All time is an open period, so every entry is included.
+        let period = filter.period
+        let dpRows = books.dp ? dp.filter { period.contains($0.date, calendar: calendar) } : []
+        let moveRows = books.anchorHandling ? moves.filter { period.contains($0.date, calendar: calendar) } : []
+        let rovRows = books.rov ? rov.filter { period.contains($0.date, calendar: calendar) } : []
+        let craneRows = books.crane ? crane.filter { period.contains($0.date, calendar: calendar) } : []
         let snapshot = ExportAggregator.snapshot(
             dp: dpRows,
             moves: moveRows,
@@ -643,7 +647,7 @@ enum ImportExchange {
             rows.append("\"\(book.title)\",\(count),\(hours),\"\(note)\"")
         }
         rows.append("")
-        rows.append("period,\"\(periodCSV(filter))\"")
+        rows.append("period,\"\(period.periodLine(calendar: calendar))\"")
         rows.append("disclaimer,\"\(ExportDisclaimer.text)\"")
         rows.append("rule,\"\(ExportDisclaimer.previewFooter)\"")
         rows.append("section,records,\(recordsVersion)")
@@ -861,14 +865,6 @@ enum ImportExchange {
 
     private static func csvQuoted(_ value: String) -> String {
         "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-    }
-
-    private static func periodCSV(_ filter: ExportDateFilter) -> String {
-        if filter.isAllTime { return "All time" }
-        let style = Date.FormatStyle(date: .abbreviated, time: .omitted)
-        let fromText = filter.from.map { $0.formatted(style) } ?? ""
-        let toText = filter.to.map { $0.formatted(style) } ?? ""
-        return "\(fromText) \u{2013} \(toText)"
     }
 
     private static func stripBOM(_ text: String) -> String {

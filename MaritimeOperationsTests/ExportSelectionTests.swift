@@ -23,16 +23,35 @@ struct ExportSelectionTests {
 
     // MARK: Defaults / chips
 
-    @Test func defaultsThisYearUsesJan1OrEarliestIfLater() {
+    @Test func defaultSpansExactlySevenCalendarDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 18))!
+        let filter = ExportDateFilter.defaults(earliestEntry: day(2026, 1, 1), now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let from = calendar.startOfDay(for: filter.from!)
+        let to = calendar.startOfDay(for: filter.to!)
+        let expectedFrom = calendar.date(byAdding: .day, value: -6, to: today)!
+        #expect(calendar.isDate(from, inSameDayAs: expectedFrom))
+        #expect(calendar.isDate(to, inSameDayAs: today))
+        let nightsBetween = calendar.dateComponents([.day], from: from, to: to).day
+        #expect(nightsBetween == 6)
+        #expect((nightsBetween ?? 0) + 1 == 7)
+        #expect(filter.contains(from, calendar: calendar))
+        #expect(filter.contains(to, calendar: calendar))
+        #expect(!filter.contains(calendar.date(byAdding: .day, value: -1, to: from)!, calendar: calendar))
+    }
+
+    @Test func thisYearUsesJan1OrEarliestIfLater() {
         let now = day(2026, 10, 12)
         let jan1 = day(2026, 1, 1)
-        let early = ExportDateFilter.defaults(earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
+        let early = ExportDateFilter.applied(.thisYear, earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
         #expect(early.quickRange == .thisYear)
         #expect(cal.isDate(early.from!, inSameDayAs: jan1))
         #expect(cal.isDate(early.to!, inSameDayAs: now))
 
         let lateEarliest = day(2026, 3, 15)
-        let late = ExportDateFilter.defaults(earliestEntry: lateEarliest, now: now, calendar: cal)
+        let late = ExportDateFilter.applied(.thisYear, earliestEntry: lateEarliest, now: now, calendar: cal)
         #expect(cal.isDate(late.from!, inSameDayAs: lateEarliest))
     }
 
@@ -49,8 +68,11 @@ struct ExportSelectionTests {
         let filter = ExportDateFilter.applied(.last90Days, earliestEntry: nil, now: now, calendar: cal)
         #expect(filter.quickRange == .last90Days)
         #expect(filter.contains(day(2026, 7, 15), calendar: cal))
-        #expect(!filter.contains(day(2026, 7, 13), calendar: cal))
+        #expect(!filter.contains(day(2026, 7, 14), calendar: cal))
         #expect(filter.contains(now, calendar: cal))
+        let from = cal.startOfDay(for: filter.from!)
+        let to = cal.startOfDay(for: filter.to!)
+        #expect((cal.dateComponents([.day], from: from, to: to).day ?? 0) + 1 == 90)
     }
 
     // MARK: Share gate
