@@ -27,7 +27,8 @@ extension EnvironmentValues {
 nonisolated enum TabBarClearance {
     static func reserved(suppressed: Bool, measured: CGFloat, fallback: CGFloat) -> CGFloat {
         if suppressed { return 0 }
-        return measured > 0 ? measured : fallback
+        let height = measured > 0 ? measured : fallback
+        return height.layoutDimension
     }
 }
 

@@ -106,6 +106,7 @@ struct AddCraneEntryView: View {
                     }
                     .padding(16)
                     .padding(.bottom, 24)
+                    .scrollTargetLayout()
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .scrollToFocusedField(focusedField, proxy: proxy)
@@ -193,8 +194,8 @@ struct AddCraneEntryView: View {
             AHValueTile(title: "Hours operated") {
                 AHNumberField(title: "Hours operated", unit: "h", spokenUnit: "hours", text: $hoursText, identifier: "craneHoursOperated")
                     .focused($focusedField, equals: .hours)
-                    .id(Field.hours)
             }
+            .id(Field.hours)
             LogFieldNote(text: "Your own time at the controls, not the shift length.")
                 .padding(.top, 2)
 
@@ -225,8 +226,8 @@ struct AddCraneEntryView: View {
                     spokenValue: CraneLiftWeight.spokenWireField(wireOutText)
                 )
                 .focused($focusedField, equals: .wireOut)
-                .id(Field.wireOut)
             }
+            .id(Field.wireOut)
             .padding(.top, 12)
             LogFieldNote(text: CraneLiftWeight.wireCaption)
                 .padding(.top, 2)
@@ -319,6 +320,7 @@ struct AddCraneEntryView: View {
                 windTile
                 waveTile
             }
+            .scrollTargetLayout()
         } else {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
@@ -326,6 +328,7 @@ struct AddCraneEntryView: View {
                     waveTile
                 }
             }
+            .scrollTargetLayout()
         }
     }
 
@@ -333,16 +336,16 @@ struct AddCraneEntryView: View {
         AHValueTile(title: "Wind") {
             AHNumberField(title: "Wind", unit: "m/s", spokenUnit: "metres per second", text: $windText, identifier: "craneWind")
                 .focused($focusedField, equals: .wind)
-                .id(Field.wind)
         }
+        .id(Field.wind)
     }
 
     private var waveTile: some View {
         AHValueTile(title: "Wave height (Hs)") {
             AHNumberField(title: "Wave height", unit: "m", spokenUnit: "metres", text: $waveHeightText, identifier: "craneWaveHeight")
                 .focused($focusedField, equals: .wave)
-                .id(Field.wave)
         }
+        .id(Field.wave)
     }
 
     // MARK: Prefill and save

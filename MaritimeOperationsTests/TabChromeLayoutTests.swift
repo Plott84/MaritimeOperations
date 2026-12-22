@@ -150,6 +150,25 @@ struct TabChromeLayoutTests {
         #expect(AppTab.log.rawValue == "log")
     }
 
+    @Test func frameDimensionsClampNegativeAndNonFiniteValues() {
+        #expect((-12 as CGFloat).layoutDimension == 0)
+        #expect(CGFloat.nan.layoutDimension == 0)
+        #expect(CGFloat.infinity.layoutDimension == 0)
+        #expect((16 as CGFloat).layoutDimension == 16)
+        let band = TabRailPlacement.band(
+            containerWidth: 100,
+            containerHeight: 10,
+            top: 40,
+            bottom: 40,
+            trailing: 20,
+            trailingOnRight: true
+        )
+        #expect(band.height >= 0)
+        #expect(band.height.isFinite)
+        #expect(TabBarClearance.reserved(suppressed: false, measured: -8, fallback: 62) == 62)
+        #expect(TabBarClearance.reserved(suppressed: false, measured: .nan, fallback: 62) == 62)
+    }
+
     @Test func suppressedChromeReservesNoBottomClearance() {
         #expect(TabBarClearance.reserved(suppressed: true, measured: 62, fallback: 62) == 0)
         #expect(TabBarClearance.reserved(suppressed: true, measured: 0, fallback: 62) == 0)

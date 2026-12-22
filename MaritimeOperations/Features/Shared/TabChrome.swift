@@ -77,7 +77,7 @@ struct TabChrome<Content: View>: View {
     /// Safe column width: the window minus the trailing strip. Nil until the rail is up.
     private var railColumnWidth: CGFloat? {
         guard layout == .rail, insets.container.width > 0 else { return nil }
-        return max(0, insets.container.width - insets.leading - insets.trailing)
+        return (insets.container.width - insets.leading - insets.trailing).layoutDimension
     }
 
     private var column: some View {

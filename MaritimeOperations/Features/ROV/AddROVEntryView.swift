@@ -93,6 +93,7 @@ struct AddROVEntryView: View {
                         }
                         .padding(16)
                         .padding(.bottom, 24)
+                        .scrollTargetLayout()
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .scrollToFocusedField(focusedField, proxy: proxy)
@@ -244,6 +245,7 @@ struct AddROVEntryView: View {
                 pilotingTile
                 divesTile
             }
+            .scrollTargetLayout()
         } else {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
@@ -251,6 +253,7 @@ struct AddROVEntryView: View {
                     divesTile
                 }
             }
+            .scrollTargetLayout()
         }
     }
 
@@ -258,16 +261,16 @@ struct AddROVEntryView: View {
         AHValueTile(title: "Piloting hours") {
             AHNumberField(title: "Piloting hours", unit: "h", spokenUnit: "hours", text: $pilotingHoursText, identifier: "rovPilotingHours")
                 .focused($focusedField, equals: .pilotingHours)
-                .id(Field.pilotingHours)
         }
+        .id(Field.pilotingHours)
     }
 
     private var divesTile: some View {
         AHValueTile(title: "Dives") {
             AHNumberField(title: "Dives", unit: "", spokenUnit: "", text: $divesText, identifier: "rovDives", keyboard: .numberPad)
                 .focused($focusedField, equals: .dives)
-                .id(Field.dives)
         }
+        .id(Field.dives)
     }
 
     // MARK: Prefill and save

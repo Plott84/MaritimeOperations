@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Shared pieces for the ROV and Crane books and forms. Built from the AH components
 // (AHSectionCard, AHFieldRow, AHValueText, AHChip, AHFlowLayout, AHTag) and copied from the
@@ -83,13 +84,68 @@ struct LogWhenCard: View {
 extension View {
     /// Folded Duo's keyboard covers the lower form tiles. Scroll the focused field to the centre.
     /// The field's `.id` must be the same value as its focus case.
+    /// Scrolls again after the keyboard height settles, because the first scroll can run
+    /// before the keyboard (and its Done bar) has taken its final frame.
     func scrollToFocusedField<Field: Hashable>(_ field: Field?, proxy: ScrollViewProxy) -> some View {
-        onChange(of: field) { _, focused in
-            guard let focused else { return }
+        modifier(ScrollFocusedFieldModifier(field: field, proxy: proxy))
+    }
+}
+
+/// Keeps the focused field above the software keyboard on a short screen.
+private struct ScrollFocusedFieldModifier<Field: Hashable>: ViewModifier {
+    var field: Field?
+    var proxy: ScrollViewProxy
+    /// Extra scroll room so a field near the bottom of the form can rise above the keyboard.
+    @State private var keyboardOverlap: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.bottom, keyboardOverlap, for: .scrollContent)
+            .onChange(of: field) { _, _ in
+                revealFocusedField()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                keyboardOverlap = Self.overlap(from: note)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { note in
+                keyboardOverlap = Self.overlap(from: note)
+                revealFocusedField()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { note in
+                keyboardOverlap = Self.overlap(from: note)
+                revealFocusedField()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                keyboardOverlap = 0
+            }
+    }
+
+    /// Centre the field now, and again on the next turn once the keyboard inset has laid out.
+    private func revealFocusedField() {
+        guard let field else { return }
+        let proxy = proxy
+        withAnimation {
+            proxy.scrollTo(field, anchor: .center)
+        }
+        DispatchQueue.main.async {
             withAnimation {
-                proxy.scrollTo(focused, anchor: .center)
+                proxy.scrollTo(field, anchor: .center)
             }
         }
+    }
+
+    /// How far the keyboard, including its Done bar, reaches up the key window.
+    private static func overlap(from notification: Notification) -> CGFloat {
+        guard let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              frame.minY.isFinite, frame.height.isFinite else { return 0 }
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        let windowHeight = windows.first(where: \.isKeyWindow)?.bounds.height
+            ?? windows.first?.bounds.height
+            ?? frame.maxY
+        guard windowHeight.isFinite else { return 0 }
+        return (windowHeight - frame.minY).layoutDimension
     }
 }
 

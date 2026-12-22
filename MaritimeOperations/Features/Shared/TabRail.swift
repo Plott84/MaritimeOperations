@@ -21,15 +21,15 @@ struct PositionedTabRail: View {
     /// (trailing inset − rail width) / 2. On a 466 pt window with an 84 pt strip this is 10,
     /// so the pill runs from x 392 to 456 and its centre is at 424.
     private var stripMargin: CGFloat {
-        max(0, (snapshot.trailing - TabRailMetrics.width) / 2)
+        ((snapshot.trailing - TabRailMetrics.width) / 2).layoutDimension
     }
 
     /// Room from the top inset down to the anchored bottom. Scroll when the pill is taller.
     private var anchorSpan: CGFloat {
-        TabRailPlacement.anchoredMaxY(
+        (TabRailPlacement.anchoredMaxY(
             containerHeight: snapshot.container.height,
             bottom: snapshot.bottom
-        ) - max(snapshot.top, 0)
+        ) - snapshot.top.layoutDimension).layoutDimension
     }
 
     private var overflows: Bool { anchorSpan > 1 && railHeight > anchorSpan }
@@ -47,7 +47,7 @@ struct PositionedTabRail: View {
                 railHeight: railHeight
             )
         }
-        return max(0, windowTop - snapshot.originY)
+        return (windowTop - snapshot.originY).layoutDimension
     }
 
     var body: some View {
@@ -57,7 +57,7 @@ struct PositionedTabRail: View {
         // The gap above the pill does not take taps, so the toolbar stays reachable.
         VStack(spacing: 0) {
             Color.clear
-                .frame(width: TabRailMetrics.width, height: topGap)
+                .frame(width: TabRailMetrics.width, height: topGap.layoutDimension)
                 .allowsHitTesting(false)
             rail
                 .allowsHitTesting(true)
@@ -69,7 +69,7 @@ struct PositionedTabRail: View {
 
     private var rail: some View {
         TabRail(selection: $selection)
-            .frame(width: TabRailMetrics.width, height: overflows ? max(anchorSpan, 1) : nil, alignment: .top)
+            .frame(width: TabRailMetrics.width, height: overflows ? max(anchorSpan.layoutDimension, 1) : nil, alignment: .top)
             .fixedSize(horizontal: false, vertical: !overflows)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
                 // Ignore the clamped scrollport, or a proposal that is the whole window.

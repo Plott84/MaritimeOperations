@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension CGFloat {
+    /// Width or height safe to pass to `.frame`. Negative and non-finite values become 0.
+    var layoutDimension: CGFloat {
+        isFinite ? max(0, self) : 0
+    }
+}
+
 /// Which tab chrome the scene gets. Geometry only: never a device name.
 ///
 /// The rail is the folded outer screen, where the system keeps a trailing
@@ -110,7 +117,7 @@ nonisolated enum TabRailPlacement {
         let x = centerX - TabRailMetrics.width / 2
         let bandTop = max(top + TabRailMetrics.verticalMargin, minimumTop ?? 0)
         let bandBottom = containerHeight - bottom - TabRailMetrics.verticalMargin
-        let bandHeight = bandBottom - bandTop
+        let bandHeight = (bandBottom - bandTop).layoutDimension
         if bandHeight > 0 {
             return TabRailBand(x: x, y: max(bandTop, top), height: bandHeight)
         }
@@ -118,7 +125,7 @@ nonisolated enum TabRailPlacement {
         return TabRailBand(
             x: x,
             y: fallbackTop,
-            height: max(0, containerHeight - bottom - fallbackTop)
+            height: (containerHeight - bottom - fallbackTop).layoutDimension
         )
     }
 
@@ -147,14 +154,14 @@ nonisolated enum TabRailPlacement {
             return TabRailFrame(
                 x: band.x,
                 y: max(y, top),
-                viewportHeight: railHeight,
+                viewportHeight: railHeight.layoutDimension,
                 scrolls: false
             )
         }
         return TabRailFrame(
             x: band.x,
             y: max(band.y, top),
-            viewportHeight: band.height,
+            viewportHeight: band.height.layoutDimension,
             scrolls: true
         )
     }
@@ -163,7 +170,7 @@ nonisolated enum TabRailPlacement {
     /// content side. The column pads by this so the export footer never sits
     /// under the rail. A strip of 64 pt or wider overlaps nothing.
     static func contentOverlap(trailing: CGFloat) -> CGFloat {
-        max(0, (TabRailMetrics.width - trailing) / 2)
+        ((TabRailMetrics.width - trailing) / 2).layoutDimension
     }
 
     /// Bottom of the pill, 16 pt above the bottom inset.
