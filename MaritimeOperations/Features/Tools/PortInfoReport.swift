@@ -39,3 +39,33 @@ nonisolated struct PortInfoReport: Equatable, Sendable {
         note.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+/// What the report sheet does after Mail finishes with the draft.
+nonisolated enum PortInfoMailFinish: Equatable, Sendable {
+    case sent
+    case failed
+    case cancelled
+    case saved
+}
+
+nonisolated enum PortInfoMailSheetAction: Equatable, Sendable {
+    /// Mail accepted the message. Close the report sheet.
+    case dismissReport
+    /// Mail could not send. Keep the sheet and the user's selections, and show the error.
+    case showSendError
+    /// The user cancelled or saved a draft. Keep the sheet and the selections.
+    case keepReportOpen
+}
+
+extension PortInfoReport {
+    static func sheetAction(after finish: PortInfoMailFinish) -> PortInfoMailSheetAction {
+        switch finish {
+        case .sent:
+            return .dismissReport
+        case .failed:
+            return .showSendError
+        case .cancelled, .saved:
+            return .keepReportOpen
+        }
+    }
+}

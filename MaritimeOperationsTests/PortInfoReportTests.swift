@@ -112,4 +112,17 @@ struct PortInfoReportTests {
         )
         #expect(!neither.canSend)
     }
+
+    @Test func sentMailDismissesTheReportSheet() {
+        #expect(PortInfoReport.sheetAction(after: .sent) == .dismissReport)
+    }
+
+    @Test func failedMailKeepsTheSheetAndShowsAnError() {
+        #expect(PortInfoReport.sheetAction(after: .failed) == .showSendError)
+    }
+
+    @Test func cancelledOrSavedMailKeepsTheSheetOpen() {
+        #expect(PortInfoReport.sheetAction(after: .cancelled) == .keepReportOpen)
+        #expect(PortInfoReport.sheetAction(after: .saved) == .keepReportOpen)
+    }
 }

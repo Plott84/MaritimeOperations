@@ -14,6 +14,7 @@ struct PortInfoReportSheet: View {
     @State private var outgoing: OutgoingPortReport?
     @State private var showAddress = false
     @State private var didCopy = false
+    @State private var sendFailed = false
 
     private var report: PortInfoReport {
         PortInfoReport(
@@ -35,6 +36,10 @@ struct PortInfoReportSheet: View {
                             updateToggle
                             noteField
                             sendButton
+                            if sendFailed {
+                                sendError
+                                    .id(sendErrorID)
+                            }
                             if showAddress {
                                 addressFallback
                                     .id(addressBlockID)
@@ -46,13 +51,11 @@ struct PortInfoReportSheet: View {
                     .scrollDismissesKeyboard(.interactively)
                     .onChange(of: showAddress) { _, shown in
                         guard shown else { return }
-                        if reduceMotion {
-                            proxy.scrollTo(addressBlockID, anchor: .bottom)
-                        } else {
-                            withAnimation {
-                                proxy.scrollTo(addressBlockID, anchor: .bottom)
-                            }
-                        }
+                        scroll(proxy, to: addressBlockID)
+                    }
+                    .onChange(of: sendFailed) { _, failed in
+                        guard failed else { return }
+                        scroll(proxy, to: sendErrorID)
                     }
                 }
             }
@@ -68,8 +71,9 @@ struct PortInfoReportSheet: View {
             }
             .toolsKeyboardDone()
             .fullScreenCover(item: $outgoing) { outgoing in
-                PortInfoMailDraft(report: outgoing.report) {
+                PortInfoMailDraft(report: outgoing.report) { finish in
                     self.outgoing = nil
+                    apply(finish)
                 }
                 .ignoresSafeArea()
             }
@@ -177,6 +181,15 @@ struct PortInfoReportSheet: View {
         .accessibilityIdentifier("portUnlocode.report.send")
     }
 
+    private var sendError: some View {
+        Text("Could not send this report. Your selections are still here.")
+            .font(.subheadline)
+            .foregroundStyle(AppTheme.danger)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("portUnlocode.report.sendError")
+    }
+
     private var addressFallback: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Mail is not set up on this iPhone.")
@@ -209,10 +222,23 @@ struct PortInfoReportSheet: View {
     private func send() {
         let draft = report
         guard draft.canSend else { return }
+        sendFailed = false
         if MFMailComposeViewController.canSendMail() {
             outgoing = OutgoingPortReport(report: draft)
         } else {
             showAddress = true
+        }
+    }
+
+    private func apply(_ finish: PortInfoMailFinish) {
+        switch PortInfoReport.sheetAction(after: finish) {
+        case .dismissReport:
+            sendFailed = false
+            dismiss()
+        case .showSendError:
+            sendFailed = true
+        case .keepReportOpen:
+            sendFailed = false
         }
     }
 
@@ -223,6 +249,17 @@ struct PortInfoReportSheet: View {
     }
 
     private var addressBlockID: String { "portUnlocode.report.addressBlock" }
+    private var sendErrorID: String { "portUnlocode.report.sendErrorBlock" }
+
+    private func scroll(_ proxy: ScrollViewProxy, to id: String) {
+        if reduceMotion {
+            proxy.scrollTo(id, anchor: .bottom)
+        } else {
+            withAnimation {
+                proxy.scrollTo(id, anchor: .bottom)
+            }
+        }
+    }
 }
 
 private struct OutgoingPortReport: Identifiable {
@@ -272,35 +309,37 @@ struct PortReportHitButtonStyle: ButtonStyle {
 /// Checkbox row. The clear strut keeps a 44 pt target at large Dynamic Type.
 private struct PortReportCheckboxStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .center, spacing: 4) {
-            ZStack {
-                Color.clear
-                    .frame(width: 44, height: 44)
-                    .accessibilityHidden(true)
-                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(configuration.isOn ? AppTheme.teal : AppTheme.textSecondary)
-                    .accessibilityHidden(true)
-            }
-            configuration.label
-                .font(.body)
-                .foregroundStyle(AppTheme.textPrimary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture {
+        Button {
             configuration.isOn.toggle()
+        } label: {
+            HStack(alignment: .center, spacing: 4) {
+                ZStack {
+                    Color.clear
+                        .frame(width: 44, height: 44)
+                        .accessibilityHidden(true)
+                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                        .font(.title3)
+                        .foregroundStyle(configuration.isOn ? AppTheme.teal : AppTheme.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                configuration.label
+                    .font(.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
 /// Mail compose screen. Fields are filled in here. Mail sends only after the user taps Send.
 private struct PortInfoMailDraft: UIViewControllerRepresentable {
     var report: PortInfoReport
-    var onFinish: () -> Void
+    var onFinish: (PortInfoMailFinish) -> Void
 
     func makeUIViewController(context: Context) -> MFMailComposeViewController {
         let mail = MFMailComposeViewController()
@@ -320,9 +359,9 @@ private struct PortInfoMailDraft: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
-        var onFinish: () -> Void
+        var onFinish: (PortInfoMailFinish) -> Void
 
-        init(onFinish: @escaping () -> Void) {
+        init(onFinish: @escaping (PortInfoMailFinish) -> Void) {
             self.onFinish = onFinish
         }
 
@@ -331,7 +370,22 @@ private struct PortInfoMailDraft: UIViewControllerRepresentable {
             didFinishWith result: MFMailComposeResult,
             error: Error?
         ) {
-            onFinish()
+            onFinish(Self.finish(for: result))
+        }
+
+        private static func finish(for result: MFMailComposeResult) -> PortInfoMailFinish {
+            switch result {
+            case .sent:
+                return .sent
+            case .failed:
+                return .failed
+            case .cancelled:
+                return .cancelled
+            case .saved:
+                return .saved
+            @unknown default:
+                return .failed
+            }
         }
     }
 }
