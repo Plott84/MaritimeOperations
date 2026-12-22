@@ -196,7 +196,7 @@ struct ExportDeskPageView: View {
             weight: .bold,
             color: ExportDeskInk.muted
         )
-        .frame(height: metrics.columnHeader, alignment: .bottom)
+        .frame(height: ExportTextLayout.headerHeight(columns: columns(book), metrics: metrics), alignment: .bottom)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(ExportDeskInk.primary)
@@ -205,25 +205,25 @@ struct ExportDeskPageView: View {
     }
 
     private func entryRow(_ book: LogBook, _ row: ExportTableRow) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let rowColumns = columns(book)
+        let rowHeight = ExportTextLayout.rowHeight(row: row, columns: rowColumns, metrics: metrics)
+        return VStack(alignment: .leading, spacing: 0) {
             ExportEntriesTable(
-                columns: columns(book),
+                columns: rowColumns,
                 cells: row.cells,
                 fontSize: 8,
                 weight: .regular,
                 color: ExportDeskInk.body
             )
-            .frame(height: metrics.entryRow, alignment: .center)
             if let remarks = row.remarks, !remarks.isEmpty {
                 Text(remarks)
                     .font(.system(size: 8))
                     .foregroundStyle(ExportDeskInk.remark)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: metrics.remarksRow, alignment: .top)
             }
         }
-        .frame(height: metrics.rowHeight(row), alignment: .top)
+        .frame(height: rowHeight, alignment: .top)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(ExportDeskInk.hairline)

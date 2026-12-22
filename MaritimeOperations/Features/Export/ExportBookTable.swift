@@ -69,16 +69,10 @@ enum ExportFieldText {
         return String(value)
     }
 
-    /// One grey line under the row. Newlines become spaces; long text is cut.
-    static func remarks(_ raw: String?, limit: Int = 160) -> String? {
-        let flattened = (raw ?? "")
-            .replacingOccurrences(of: "\n", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !flattened.isEmpty else { return nil }
-        guard flattened.count > limit else { return flattened }
-        let end = flattened.index(flattened.startIndex, offsetBy: limit)
-        let prefix = flattened[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
-        return prefix + "…"
+    /// Full remark text. Empty or whitespace-only notes stay off the row.
+    static func remarks(_ raw: String?) -> String? {
+        let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     static func hours(_ value: Double) -> String {

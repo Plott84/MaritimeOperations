@@ -14,8 +14,7 @@ struct ExportEntriesTable: View {
                 Text(index < cells.count ? cells[index] : "")
                     .font(.system(size: fontSize, weight: weight))
                     .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: column.trailing ? .trailing : .leading)
             }
         }

@@ -31,12 +31,14 @@ struct ExportPeriod: Equatable {
         } else {
             resolvedFrom = fromDay
         }
-        return ExportPeriod(from: resolvedFrom, to: today)
+        // A future-dated first entry must not push From past today.
+        return ExportPeriod(from: min(resolvedFrom, today), to: today)
     }
 
+    /// Ninety calendar days, both ends inclusive: From is the start of (today − 89 days), To is today.
     static func last90Days(now: Date = .now, calendar: Calendar = .current) -> ExportPeriod {
         let today = calendar.startOfDay(for: now)
-        let from = calendar.date(byAdding: .day, value: -90, to: today) ?? today
+        let from = calendar.date(byAdding: .day, value: -89, to: today) ?? today
         return ExportPeriod(from: from, to: today)
     }
 

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import PDFKit
+import UIKit
 @testable import MaritimeOperations
 
 /// The drawn export PDF paginates, and each continued page repeats the column header as real text.
@@ -40,5 +41,16 @@ struct PDFExportPaginationTests {
                 #expect(text.contains(header ?? ""))
             }
         }
+        #expect(remark.count > 160)
+        let table = ExportBookTables.make(
+            books: books, filter: filter, dp: entries, moves: [], rov: [], crane: []
+        ).first
+        #expect(table?.rows.first?.remarks == remark.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    @Test func printUsesAPopoverOnRegularWidthAndPad() {
+        #expect(!ExportDocumentBuilder.printUsesPopover(horizontalSizeClass: .compact, idiom: .phone))
+        #expect(ExportDocumentBuilder.printUsesPopover(horizontalSizeClass: .regular, idiom: .phone))
+        #expect(ExportDocumentBuilder.printUsesPopover(horizontalSizeClass: .compact, idiom: .pad))
     }
 }

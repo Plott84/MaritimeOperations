@@ -117,10 +117,11 @@ private struct Builder {
     private mutating func appendTable(_ table: ExportBookTable) {
         let book = table.book
         if table.rows.isEmpty {
-            let block = metrics.sectionTitle + metrics.columnHeader + metrics.emptyLine + metrics.totalRow
+            let headerH = ExportTextLayout.headerHeight(columns: table.columns, metrics: metrics)
+            let block = metrics.sectionTitle + headerH + metrics.emptyLine + metrics.totalRow
             ensure(block)
             add(.sectionTitle(book), metrics.sectionTitle)
-            add(.columnHeader(book), metrics.columnHeader)
+            add(.columnHeader(book), headerH)
             headers.insert(book)
             add(.empty(book), metrics.emptyLine)
             add(.total(book), metrics.totalRow)
@@ -135,29 +136,31 @@ private struct Builder {
     }
 
     private mutating func placeRow(_ table: ExportBookTable, _ row: ExportTableRow, opening: Bool) {
-        let rowH = metrics.rowHeight(row)
+        let rowH = ExportTextLayout.rowHeight(row: row, columns: table.columns, metrics: metrics)
+        let headerH = ExportTextLayout.headerHeight(columns: table.columns, metrics: metrics)
         if opening {
-            ensure(metrics.sectionTitle + metrics.columnHeader + rowH)
+            ensure(metrics.sectionTitle + headerH + rowH)
             add(.sectionTitle(table.book), metrics.sectionTitle)
-            add(.columnHeader(table.book), metrics.columnHeader)
+            add(.columnHeader(table.book), headerH)
             headers.insert(table.book)
             add(.row(table.book, row.id), rowH)
             return
         }
-        let headerH = headers.contains(table.book) ? CGFloat(0) : metrics.columnHeader
-        ensure(headerH + rowH)
+        let neededHeader = headers.contains(table.book) ? CGFloat(0) : headerH
+        ensure(neededHeader + rowH)
         if !headers.contains(table.book) {
-            add(.columnHeader(table.book), metrics.columnHeader)
+            add(.columnHeader(table.book), headerH)
             headers.insert(table.book)
         }
         add(.row(table.book, row.id), rowH)
     }
 
     private mutating func placeTotal(_ table: ExportBookTable) {
-        let headerH = headers.contains(table.book) ? CGFloat(0) : metrics.columnHeader
-        ensure(headerH + metrics.totalRow)
+        let headerH = ExportTextLayout.headerHeight(columns: table.columns, metrics: metrics)
+        let neededHeader = headers.contains(table.book) ? CGFloat(0) : headerH
+        ensure(neededHeader + metrics.totalRow)
         if !headers.contains(table.book) {
-            add(.columnHeader(table.book), metrics.columnHeader)
+            add(.columnHeader(table.book), headerH)
             headers.insert(table.book)
         }
         add(.total(table.book), metrics.totalRow)

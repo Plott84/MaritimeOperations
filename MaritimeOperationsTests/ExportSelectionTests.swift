@@ -68,8 +68,11 @@ struct ExportSelectionTests {
         let filter = ExportDateFilter.applied(.last90Days, earliestEntry: nil, now: now, calendar: cal)
         #expect(filter.quickRange == .last90Days)
         #expect(filter.contains(day(2026, 7, 15), calendar: cal))
-        #expect(!filter.contains(day(2026, 7, 13), calendar: cal))
+        #expect(!filter.contains(day(2026, 7, 14), calendar: cal))
         #expect(filter.contains(now, calendar: cal))
+        let from = cal.startOfDay(for: filter.from!)
+        let to = cal.startOfDay(for: filter.to!)
+        #expect((cal.dateComponents([.day], from: from, to: to).day ?? 0) + 1 == 90)
     }
 
     // MARK: Share gate

@@ -126,11 +126,18 @@ struct ExportPeriodTests {
         #expect(calendar.isDate(bumped.from!, inSameDayAs: later))
 
         let recent = ExportDateFilter.applied(.last90Days, earliestEntry: nil, now: now, calendar: calendar)
-        let from = calendar.date(byAdding: .day, value: -90, to: calendar.startOfDay(for: now))!
+        let from = calendar.date(byAdding: .day, value: -89, to: calendar.startOfDay(for: now))!
         #expect(calendar.isDate(recent.from!, inSameDayAs: from))
         #expect(recent.contains(from, calendar: calendar))
         #expect(!recent.contains(calendar.date(byAdding: .day, value: -1, to: from)!, calendar: calendar))
         #expect(recent.contains(now, calendar: calendar))
+        let nights = calendar.dateComponents([.day], from: from, to: calendar.startOfDay(for: now)).day
+        #expect((nights ?? 0) + 1 == 90)
+
+        let future = date(2027, 1, 5)
+        let clampedYear = ExportDateFilter.applied(.thisYear, earliestEntry: future, now: now, calendar: calendar)
+        #expect(calendar.isDate(clampedYear.from!, inSameDayAs: now))
+        #expect(clampedYear.from! <= clampedYear.to!)
 
         let all = ExportDateFilter.applied(.allTime, earliestEntry: nil, now: now, calendar: calendar)
         #expect(all.isAllTime)
@@ -210,8 +217,8 @@ struct ExportPeriodTests {
         #expect(table.rows[0].cells[4] == ExportFieldText.blank)
         #expect(table.rows[2].cells[4] == "PSV")
         #expect(table.rows[1].cells[5] == ExportFieldText.hours(4))
-        #expect(table.rows[1].remarks?.hasSuffix("…") == true)
-        #expect(table.rows[1].remarks?.count == 161)
+        #expect(table.rows[1].remarks == longNote)
+        #expect(table.rows[1].remarks?.contains("…") == false)
         #expect(table.rows[0].remarks == nil)
         #expect(table.totalHours == 11)
         #expect(table.totalCells().last == ExportFieldText.hours(11))
@@ -265,7 +272,7 @@ struct ExportPeriodTests {
         #expect(table.rows[1].cells[4] == "4")
         #expect(table.rows[0].cells[5] == ExportFieldText.metres(85.5))
         #expect(table.rows[0].cells[5].hasSuffix(" m"))
-        #expect(table.rows[0].remarks == "line one line two")
+        #expect(table.rows[0].remarks == "line one\nline two")
         #expect(table.rows[1].hoursAreBlank)
         #expect(table.rows[1].cells[6] == ExportFieldText.blank)
         #expect(table.rows.map(\.hours).reduce(0, +) == table.totalHours)
@@ -402,10 +409,23 @@ struct ExportPeriodTests {
 
     @Test func rowHeightKeepsRemarksWithTheRow() {
         let metrics = ExportPageMetrics.a4
-        let plain = ExportTableRow(id: UUID(), cells: [], hours: 1, hoursAreBlank: false, remarks: nil)
-        let noted = ExportTableRow(id: UUID(), cells: [], hours: 1, hoursAreBlank: false, remarks: "Swell")
-        #expect(metrics.rowHeight(plain) == metrics.entryRow)
-        #expect(metrics.rowHeight(noted) == metrics.entryRow + metrics.remarksRow)
+        let columns = ExportColumns.dp
+        let cells = Array(repeating: "A", count: columns.count)
+        let plain = ExportTableRow(id: UUID(), cells: cells, hours: 1, hoursAreBlank: false, remarks: nil)
+        let short = ExportTableRow(id: UUID(), cells: cells, hours: 1, hoursAreBlank: false, remarks: "Swell")
+        let long = ExportTableRow(
+            id: UUID(),
+            cells: cells,
+            hours: 1,
+            hoursAreBlank: false,
+            remarks: String(repeating: "Full remark text that wraps across the page. ", count: 12)
+        )
+        let plainHeight = ExportTextLayout.rowHeight(row: plain, columns: columns, metrics: metrics)
+        let shortHeight = ExportTextLayout.rowHeight(row: short, columns: columns, metrics: metrics)
+        let longHeight = ExportTextLayout.rowHeight(row: long, columns: columns, metrics: metrics)
+        #expect(shortHeight > plainHeight)
+        #expect(longHeight > shortHeight)
+        #expect(long.remarks?.contains("…") == false)
     }
 
     @Test func paginationKeepsRemarksRowWholeAndRepeatsTheColumnHeader() {
@@ -420,13 +440,20 @@ struct ExportPeriodTests {
         metrics.sectionTitle = 20
         metrics.columnHeader = 20
         metrics.entryRow = 40
-        metrics.remarksRow = 140
+        metrics.remarksRow = 14
         metrics.totalRow = 20
         metrics.disclaimer = 30
 
-        let row1 = ExportTableRow(id: UUID(), cells: ["1"], hours: 1, hoursAreBlank: false, remarks: nil)
-        let row2 = ExportTableRow(id: UUID(), cells: ["2"], hours: 1, hoursAreBlank: false, remarks: "Swell")
-        let row3 = ExportTableRow(id: UUID(), cells: ["3"], hours: 1, hoursAreBlank: false, remarks: nil)
+        let cells = Array(repeating: "A", count: ExportColumns.dp.count)
+        let row1 = ExportTableRow(id: UUID(), cells: cells, hours: 1, hoursAreBlank: false, remarks: nil)
+        let row2 = ExportTableRow(
+            id: UUID(),
+            cells: cells,
+            hours: 1,
+            hoursAreBlank: false,
+            remarks: String(repeating: "Wrapped remark. ", count: 40)
+        )
+        let row3 = ExportTableRow(id: UUID(), cells: cells, hours: 1, hoursAreBlank: false, remarks: nil)
         let table = ExportBookTable(
             book: .dp,
             title: "DP entries",
@@ -438,8 +465,13 @@ struct ExportPeriodTests {
         books.dp = true
 
         let pages = ExportPagePlan.paginate(books: books, tables: [table], metrics: metrics)
-        #expect(pages.map(\.rowIDs) == [[row1.id], [row2.id], [row3.id]])
-        #expect(pages.flatMap(\.rowIDs).count == 3)
+        let placed = pages.flatMap(\.rowIDs)
+        #expect(placed == [row1.id, row2.id, row3.id])
+        #expect(pages.contains { $0.rowIDs.contains(row2.id) })
+        #expect(pages.filter { $0.rowIDs.contains(row2.id) }.count == 1)
+        let tall = ExportTextLayout.rowHeight(row: row2, columns: ExportColumns.dp, metrics: metrics)
+        let short = ExportTextLayout.rowHeight(row: row1, columns: ExportColumns.dp, metrics: metrics)
+        #expect(tall > short)
 
         for page in pages {
             var seenHeader = false

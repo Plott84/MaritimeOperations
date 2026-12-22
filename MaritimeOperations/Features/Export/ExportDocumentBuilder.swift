@@ -120,6 +120,7 @@ enum ExportDocumentBuilder {
         let pageView = ExportDeskPageView(document: document, page: page, metrics: metrics)
             .frame(width: metrics.pageWidth, height: metrics.pageHeight)
             .environment(\.colorScheme, .light)
+            .environment(\.dynamicTypeSize, .large)
         let renderer = ImageRenderer(content: pageView)
         renderer.proposedSize = ProposedViewSize(width: metrics.pageWidth, height: metrics.pageHeight)
         renderer.scale = 2
@@ -167,8 +168,28 @@ enum ExportDocumentBuilder {
         let controller = UIPrintInteractionController.shared
         controller.printInfo = printInfo
         controller.printingItem = pdfURL
-        // Phone: present(animated:). iPad share/print uses the activity sheet path for popovers.
-        controller.present(animated: true)
+        if printUsesPopover(
+            horizontalSizeClass: presenter.traitCollection.horizontalSizeClass,
+            idiom: presenter.traitCollection.userInterfaceIdiom
+        ) {
+            let rect = CGRect(
+                x: presenter.view.bounds.midX,
+                y: presenter.view.bounds.maxY - 40,
+                width: 1,
+                height: 1
+            )
+            controller.present(from: rect, in: presenter.view, animated: true)
+        } else {
+            controller.present(animated: true)
+        }
+    }
+
+    /// Regular width and iPad present Print as a popover. Compact phone stays a sheet.
+    static func printUsesPopover(
+        horizontalSizeClass: UIUserInterfaceSizeClass,
+        idiom: UIUserInterfaceIdiom
+    ) -> Bool {
+        horizontalSizeClass == .regular || idiom == .pad
     }
 
     /// Top-most presented view controller for Share / Print sheets.

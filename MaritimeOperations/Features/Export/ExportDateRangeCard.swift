@@ -32,16 +32,13 @@ struct ExportDateRangeCard: View {
         }
     }
 
-    /// xxxLarge and the accessibility sizes wrap the pickers and chips onto their own lines.
+    /// xxxLarge and the accessibility sizes stack From and To. Chips wrap whenever the row is tight.
     private var stacksControls: Bool {
         dynamicTypeSize >= .xxxLarge
     }
 
     private var chips: some View {
-        let layout = stacksControls
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-            : AnyLayout(HStackLayout(spacing: 7))
-        return layout {
+        AHFlowLayout(spacing: 7) {
             ForEach(ExportQuickRange.allCases) { range in
                 chip(range)
             }
@@ -146,6 +143,8 @@ struct ExportDateRangeCard: View {
                 .foregroundStyle(on ? AppTheme.onTeal : ExportTokens.secondary)
                 .background(on ? AppTheme.teal : ExportTokens.chipFill, in: Capsule())
                 .overlay(Capsule().stroke(on ? AppTheme.teal : ExportTokens.fieldBorder, lineWidth: 1))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(range.title)
