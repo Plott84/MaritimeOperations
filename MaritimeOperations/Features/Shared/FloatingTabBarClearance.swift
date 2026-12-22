@@ -8,6 +8,10 @@ private struct FloatingTabBarSuppressedKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct ToolsKeyboardClearanceActiveKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var floatingTabBarHeight: CGFloat {
         get { self[FloatingTabBarHeightEnvironmentKey.self] }
@@ -19,6 +23,12 @@ extension EnvironmentValues {
     var floatingTabBarSuppressed: Bool {
         get { self[FloatingTabBarSuppressedKey.self] }
         set { self[FloatingTabBarSuppressedKey.self] = newValue }
+    }
+
+    /// True only while a Tools screen — not a sheet, not another tab — has the keyboard up.
+    var toolsKeyboardClearanceActive: Bool {
+        get { self[ToolsKeyboardClearanceActiveKey.self] }
+        set { self[ToolsKeyboardClearanceActiveKey.self] = newValue }
     }
 }
 
@@ -42,6 +52,9 @@ extension View {
     /// the viewport by the bar’s measured height. Until that height is stored,
     /// a layout floor keeps the last row clear on the first frame. The right
     /// rail sets `floatingTabBarSuppressed` and this padding drops to zero.
+    ///
+    /// While the Tools keyboard is up, the same padding also adds
+    /// `ToolsKeyboardPass.aboveRaisedBar` so the focused box can scroll clear.
     func scrollsAboveFloatingTabBar() -> some View {
         modifier(FloatingTabBarScrollMargin())
     }
@@ -56,6 +69,7 @@ private struct FloatingTabBarScrollMargin: ViewModifier {
 
     @Environment(\.floatingTabBarHeight) private var barHeight
     @Environment(\.floatingTabBarSuppressed) private var suppressed
+    @Environment(\.toolsKeyboardClearanceActive) private var keyboardClearance
 
     private var clearance: CGFloat {
         TabBarClearance.reserved(
@@ -68,6 +82,7 @@ private struct FloatingTabBarScrollMargin: ViewModifier {
     /// Padding, not `contentMargins`: the viewport ends at the glass, so rows
     /// are clipped there instead of drawn underneath it.
     func body(content: Content) -> some View {
-        content.padding(.bottom, clearance)
+        let extra = keyboardClearance ? ToolsKeyboardPass.aboveRaisedBar : 0
+        content.padding(.bottom, clearance + extra)
     }
 }

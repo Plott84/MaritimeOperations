@@ -10,6 +10,10 @@ struct TabChrome<Content: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var insets = ChromeInsetSnapshot.unknown
     @State private var tabBarHeight: CGFloat = 0
+    /// Tools keyboard chrome. Opacity only — never writes `selection`.
+    @State private var toolsKeyboardVisible = false
+    @State private var toolsKeyboardSheet = false
+    @State private var toolsKeyboardAnimation: Animation?
 
     private var layout: TabChromeLayout {
         TabChromeLayout.resolve(
@@ -62,6 +66,9 @@ struct TabChrome<Content: View>: View {
             if layout == .bottomBar {
                 column.safeAreaInset(edge: .bottom) {
                     FloatingTabBar(selection: $selection)
+                        .opacity(showsFloatingTabBar ? 1 : 0)
+                        .allowsHitTesting(showsFloatingTabBar)
+                        .animation(toolsKeyboardAnimation, value: showsFloatingTabBar)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { newHeight in
                             guard newHeight > 0, abs(tabBarHeight - newHeight) > 0.5 else { return }
                             tabBarHeight = newHeight
@@ -74,6 +81,20 @@ struct TabChrome<Content: View>: View {
         .accessibilitySortPriority(1)
     }
 
+    /// QA: the bar hides on Tools while the keyboard is up, and returns after Done
+    /// on the same tab. Sheets keep the bar. This does not assign `selection`.
+    private var showsFloatingTabBar: Bool {
+        ToolsKeyboardPass.showsFloatingTabBar(
+            onToolsTab: selection == .tools,
+            keyboardVisible: toolsKeyboardVisible,
+            sheetPresented: toolsKeyboardSheet
+        )
+    }
+
+    private var toolsKeyboardClearanceActive: Bool {
+        selection == .tools && toolsKeyboardVisible && !toolsKeyboardSheet
+    }
+
     /// Safe column width: the window minus the trailing strip. Nil until the rail is up.
     private var railColumnWidth: CGFloat? {
         guard layout == .rail, insets.container.width > 0 else { return nil }
@@ -84,6 +105,14 @@ struct TabChrome<Content: View>: View {
         content()
             .environment(\.floatingTabBarHeight, tabBarHeight)
             .environment(\.floatingTabBarSuppressed, layout == .rail)
+            .environment(\.toolsKeyboardClearanceActive, toolsKeyboardClearanceActive)
+            .background {
+                ToolsKeyboardVisibilityAnchor { visible, sheet, animation in
+                    toolsKeyboardAnimation = animation
+                    toolsKeyboardSheet = sheet
+                    toolsKeyboardVisible = visible
+                }
+            }
             .padding(
                 .trailing,
                 layout == .rail ? TabRailPlacement.contentOverlap(trailing: insets.trailing) : 0
