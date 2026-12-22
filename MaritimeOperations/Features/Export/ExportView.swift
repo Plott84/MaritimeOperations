@@ -2,8 +2,10 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// Multi-book Export tab — Pixel sheet: books · date range · live preview · disclaimer · sticky Share / Print / Copy.
-/// Solid navy cards only — no Liquid Glass on this screen. Sticky actions use safeAreaInset so they clear the floating tab bar and never cover the disclaimer.
+/// Multi-book Export tab — books, date range, live preview, then Copy summary and Import, then the disclaimer.
+/// Share and Print stay in a slim sticky footer above the floating tab bar,
+/// or on the bottom of the content column when the right rail replaces that bar.
+/// Solid navy cards only — no Liquid Glass on this screen.
 struct ExportView: View {
     @Query private var dpEntries: [DPEntry]
     @Query private var moves: [RigMove]
@@ -33,14 +35,35 @@ struct ExportView: View {
     }
 
     var body: some View {
-        // Compact column matches DuoExportLayout.columns(split: false).
-        // Regular columns match DuoExportLayout.columns(split: true).
+        // Compact scroll matches DuoExportLayout columns, minus Share.
+        // Regular columns match the split the same way.
+        // Share and Print are the sticky footer on both, not a column region.
         DuoSizeClassReader { split in
             if split {
                 exportSplit
             } else {
                 exportCompact
             }
+        }
+        .overlay(alignment: .bottom) {
+            if showCopyToast {
+                Text(ExportCopyFeedback.announcement)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.onTeal)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.teal, in: Capsule())
+                    .padding(.bottom, ExportFooterMetrics.toastGap)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ExportStickyFooter(
+                canShare: books.canShare,
+                onShare: shareTapped,
+                onPrint: printTapped
+            )
         }
         .navigationTitle("Export")
         .navigationBarTitleDisplayMode(.inline)
@@ -60,49 +83,33 @@ struct ExportView: View {
         } message: {
             Text("PDF rendering failed. Try again.")
         }
-        .overlay(alignment: .bottom) {
-            if showCopyToast {
-                Text("Summary copied")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.onTeal)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.teal, in: Capsule())
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityLabel("Summary copied")
-            }
-        }
         .animation(.easeInOut(duration: 0.2), value: showCopyToast)
     }
 
-    /// Soft C export sheet: one column, Share pinned above the tab bar.
+    /// One column. Above the bottom bar, the sticky footer’s safe area includes that bar.
+    /// With the right rail, the footer sits on the bottom of this column.
+    /// The extra inset lets the disclaimer rest clear of the 16 pt fade.
     private var exportCompact: some View {
         ZStack {
             AppCanvas()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    ExportDateRangeCard(filter: $dateFilter, earliestEntry: earliestEntry)
                     booksCard
                     includedLine
-                    dateRangeCard
                     previewCard
+                    listActionsCard
                     disclaimerCard
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, ExportFooterMetrics.sidePadding)
                 .padding(.top, 8)
-                // Breathing room above sticky Share strip (safeAreaInset below).
-                .padding(.bottom, 20)
+                .padding(.bottom, ExportFooterMetrics.fadeHeight)
             }
-            .scrollsAboveFloatingTabBar()
-        }
-        // Sticky Share / Print / Copy above the floating tab bar so the
-        // full disclaimer always scrolls clear of the action strip.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            stickyActions
         }
     }
 
-    /// Regular width. Left: books and date range. Right: preview, disclaimer, Share.
+    /// Regular width. Left: date range, then books. Right: preview, Copy summary, Import, disclaimer.
+    /// Share and Print stay in the shared footer.
     private var exportSplit: some View {
         ZStack {
             AppCanvas()
@@ -114,16 +121,15 @@ struct ExportView: View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    ExportDateRangeCard(filter: $dateFilter, earliestEntry: earliestEntry)
                     booksCard
                     includedLine
-                    dateRangeCard
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, ExportFooterMetrics.sidePadding)
                 .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, ExportFooterMetrics.fadeHeight)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollsAboveFloatingTabBar()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Rectangle()
@@ -135,16 +141,14 @@ struct ExportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     previewCard
+                    listActionsCard
                     disclaimerCard
-                    actionButtons
-                        .padding(.top, 4)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, ExportFooterMetrics.sidePadding)
                 .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, ExportFooterMetrics.fadeHeight)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollsAboveFloatingTabBar()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -228,90 +232,6 @@ struct ExportView: View {
             .accessibilityLabel("Including \(books.includedSummary)")
     }
 
-    // MARK: - Date range
-
-    private var dateRangeCard: some View {
-        ExportSolidCard {
-            ExportEyebrow(title: "DATE RANGE", systemImage: "calendar")
-            dateRow(label: "From", date: $dateFilter.from, isFrom: true)
-            dateRow(label: "To", date: $dateFilter.to, isFrom: false)
-            Text("Quick range")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(ExportTokens.secondary)
-                .padding(.top, 10)
-            HStack(spacing: 7) {
-                ForEach(ExportQuickRange.allCases) { range in
-                    chip(range)
-                }
-            }
-            Text("All time clears the date filter.")
-                .font(.caption2)
-                .foregroundStyle(ExportTokens.secondary)
-                .padding(.top, 6)
-        }
-    }
-
-    private func dateRow(label: String, date: Binding<Date?>, isFrom: Bool) -> some View {
-        HStack {
-            Text(label)
-                .font(.body.weight(.medium))
-                .foregroundStyle(ExportTokens.secondary)
-            Spacer()
-            if dateFilter.isAllTime {
-                Text("All")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(ExportTokens.text)
-                    .accessibilityLabel("\(label) All")
-            } else if let value = date.wrappedValue {
-                DatePicker(
-                    label,
-                    selection: Binding(
-                        get: { value },
-                        set: { newValue in
-                            date.wrappedValue = Calendar.current.startOfDay(for: newValue)
-                            dateFilter.quickRange = nil
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .colorScheme(.dark)
-                .datePickerChrome()
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(isFrom ? "exportFromDate" : "exportToDate")
-            } else {
-                Text("All")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(ExportTokens.text)
-            }
-        }
-        .padding(.vertical, 6)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(ExportTokens.cardBorder)
-                .frame(height: 1)
-        }
-    }
-
-    private func chip(_ range: ExportQuickRange) -> some View {
-        let on = dateFilter.quickRange == range
-        return Button {
-            dateFilter = ExportDateFilter.applied(range, earliestEntry: earliestEntry)
-        } label: {
-            Text(range.title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .foregroundStyle(on ? AppTheme.onTeal : ExportTokens.secondary)
-                .background(on ? AppTheme.teal : ExportTokens.chipFill, in: Capsule())
-                .overlay(Capsule().stroke(on ? AppTheme.teal : ExportTokens.fieldBorder, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(range.title)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("exportChip_\(range.rawValue)")
-    }
-
     // MARK: - Preview
 
     private var previewCard: some View {
@@ -385,81 +305,10 @@ struct ExportView: View {
         }
     }
 
-    // MARK: - Actions
+    // MARK: - List actions
 
-    /// Sticky action strip — solid navy (no glass). Nested above RootView’s
-    /// floating tab-bar safeAreaInset so Share never covers the disclaimer.
-    private var stickyActions: some View {
-        actionButtons
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            .frame(maxWidth: .infinity)
-            // The scroll-content margin does not move this strip. Keep the
-            // clearance that holds Share / Print / Copy above the tabs.
-            .padding(.bottom, 78)
-            .background(AppTheme.background)
-    }
-
-    /// Share, Print, Copy summary, and Import. Share stays disabled with zero books.
-    private var actionButtons: some View {
-        VStack(spacing: 8) {
-            Button(action: shareTapped) {
-                Label("Share…", systemImage: "square.and.arrow.up")
-                    .font(.body.weight(.heavy))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .frame(minHeight: HomeCTAButton.hardMinimumHit)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(books.canShare ? AppTheme.onTeal : ExportTokens.secondary)
-            .background(books.canShare ? AppTheme.teal : ExportTokens.disabledFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .disabled(!books.canShare)
-            .accessibilityLabel("Share")
-            .accessibilityHint(books.canShare ? "Shares a PDF and CSV of the selected books." : "Select at least one book to share.")
-            .accessibilityIdentifier("exportShare")
-
-            Button(action: printTapped) {
-                Label("Print…", systemImage: "printer")
-                    .font(.body.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(books.canShare ? AppTheme.teal : ExportTokens.secondary)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(books.canShare ? AppTheme.fieldBorder : ExportTokens.cardBorder, lineWidth: 1)
-            )
-            .disabled(!books.canShare)
-            .accessibilityLabel("Print")
-            .accessibilityHint("AirPrint the PDF desk card.")
-            .accessibilityIdentifier("exportPrint")
-
-            Button(action: copyTapped) {
-                Text("Copy summary")
-                    .font(.subheadline.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(ExportTokens.secondary)
-            .accessibilityLabel("Copy summary")
-            .accessibilityIdentifier("exportCopySummary")
-
-            Button(action: onImport) {
-                Text(ImportCopy.importButton)
-                    .font(.subheadline.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(AppTheme.teal)
-            .accessibilityLabel("Import")
-            .accessibilityHint("Opens Import for an export PDF or CSV.")
-            .accessibilityIdentifier("exportImport")
-        }
-        .accessibilityElement(children: .contain)
+    private var listActionsCard: some View {
+        ExportListActionsCard(onCopy: copyTapped, onImport: onImport)
     }
 
     // MARK: - Actions impl
@@ -505,55 +354,13 @@ struct ExportView: View {
     private func copyTapped() {
         let text = snapshot.copySummary(for: books, dateFilter: dateFilter)
         UIPasteboard.general.string = text
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        AccessibilityNotification.Announcement(ExportCopyFeedback.announcement).post()
         showCopyToast = true
         Task {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             showCopyToast = false
         }
-    }
-}
-
-// MARK: - Solid navy tokens (same set as AppTheme — no glass on content)
-
-private enum ExportTokens {
-    static let card = AppTheme.card
-    static let cardBorder = AppTheme.cardBorder
-    static let text = AppTheme.textPrimary
-    static let secondary = AppTheme.textSecondary
-    static let fieldBorder = AppTheme.fieldBorder
-    static let chipFill = AppTheme.surface
-    static let disabledFill = AppTheme.surfaceElevated
-    static var goldBorder: Color { AppTheme.gold.opacity(0.35) }
-}
-
-private struct ExportSolidCard<Content: View>: View {
-    var border: Color = ExportTokens.cardBorder
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ExportTokens.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(border, lineWidth: 1)
-            )
-    }
-}
-
-private struct ExportEyebrow: View {
-    let title: String
-    let systemImage: String
-    var tint: Color = AppTheme.teal
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.caption.weight(.bold))
-            .tracking(1.4)
-            .foregroundStyle(tint)
-            .padding(.bottom, 8)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 

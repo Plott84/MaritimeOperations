@@ -13,13 +13,8 @@ struct RootView: View {
     @State private var entriesBook: LogBook?
     @State private var showImport = false
     @State private var importPreload: ImportReadFile?
+    @State private var importLimitFailure: ImportLimitError?
     @State private var importToast: String?
-    /// Measured floating-tab height. Scroll views under the bar use it as bottom inset.
-    @State private var tabBarHeight: CGFloat = 0
-    /// Tools keyboard chrome. Opacity only — never writes `tab` or a navigation path.
-    @State private var toolsKeyboardVisible = false
-    @State private var toolsKeyboardSheet = false
-    @State private var toolsKeyboardAnimation: Animation?
 
     init() {
         let primary = HomeBooks.load(defaults: .standard).primary
@@ -30,6 +25,58 @@ struct RootView: View {
     }
 
     var body: some View {
+        // Sheets stay outside the chrome so they cover the bottom bar and the rail.
+        TabChrome(selection: $tab) {
+            screen
+                .overlay(alignment: .bottom) {
+                    if let importToast {
+                        Text(importToast)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.onTeal)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(AppTheme.teal, in: Capsule())
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 96)
+                            .accessibilityLabel(importToast)
+                            .accessibilityIdentifier("importResultToast")
+                    }
+                }
+                .animation(.easeInOut(duration: 0.2), value: importToast)
+                .onChange(of: importToast) { _, text in
+                    guard text != nil else { return }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 2_200_000_000)
+                        importToast = nil
+                    }
+                }
+        }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.teal)
+        .toggleStyle(TokenToggleStyle())
+        .onOpenURL { url in
+            openImport(from: url)
+        }
+        .sheet(isPresented: $showImport, onDismiss: {
+            importPreload = nil
+            importLimitFailure = nil
+        }) {
+            ImportSheet(
+                preload: $importPreload,
+                limitFailure: $importLimitFailure,
+                onFinished: finishImport
+            )
+        }
+        .sheet(isPresented: $showingAddCrane) {
+            AddCraneEntryView()
+        }
+        .sheet(isPresented: $showingAddROV) {
+            AddROVEntryView()
+        }
+    }
+
+    private var screen: some View {
         Group {
             switch tab {
             case .main:
@@ -43,7 +90,7 @@ struct RootView: View {
                     )
                 }
             case .log:
-                // Compact: Soft B books push. Regular: books | entry list. Bottom tabs either way.
+                // Compact: Soft B books push. Regular: books | entry list.
                 DuoSizeClassReader { split in
                     if split {
                         EntriesSplitView(
@@ -67,7 +114,7 @@ struct RootView: View {
                     }
                 }
             case .tools:
-                // Compact: grouped push list. Regular: list | detail. Bottom tabs either way.
+                // Compact: grouped push list. Regular: list | detail.
                 DuoSizeClassReader { split in
                     if split {
                         ToolsSplitView()
@@ -86,94 +133,23 @@ struct RootView: View {
                 }
             }
         }
-        .environment(\.floatingTabBarHeight, tabBarHeight)
-        .environment(\.toolsKeyboardClearanceActive, toolsKeyboardClearanceActive)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            ToolsKeyboardVisibilityAnchor { visible, sheet, animation in
-                toolsKeyboardAnimation = animation
-                toolsKeyboardSheet = sheet
-                toolsKeyboardVisible = visible
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            FloatingTabBar(selection: $tab)
-                .opacity(showsFloatingTabBar ? 1 : 0)
-                .allowsHitTesting(showsFloatingTabBar)
-                .animation(toolsKeyboardAnimation, value: showsFloatingTabBar)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: FloatingTabBarHeightKey.self, value: proxy.size.height)
-                    }
-                }
-                .onPreferenceChange(FloatingTabBarHeightKey.self) { newHeight in
-                    guard newHeight > 0, abs(tabBarHeight - newHeight) > 0.5 else { return }
-                    tabBarHeight = newHeight
-                }
-        }
-        .preferredColorScheme(.dark)
-        .tint(AppTheme.teal)
-        .toggleStyle(TokenToggleStyle())
-        .onOpenURL { url in
-            openImport(from: url)
-        }
-        .sheet(isPresented: $showImport, onDismiss: { importPreload = nil }) {
-            ImportSheet(preload: $importPreload, onFinished: finishImport)
-        }
-        .sheet(isPresented: $showingAddCrane) {
-            AddCraneEntryView()
-        }
-        .sheet(isPresented: $showingAddROV) {
-            AddROVEntryView()
-        }
-        .overlay(alignment: .bottom) {
-            if let importToast {
-                Text(importToast)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.onTeal)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.teal, in: Capsule())
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 96)
-                    .accessibilityLabel(importToast)
-                    .accessibilityIdentifier("importResultToast")
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: importToast)
-        .onChange(of: importToast) { _, text in
-            guard text != nil else { return }
-            Task {
-                try? await Task.sleep(nanoseconds: 2_200_000_000)
-                importToast = nil
-            }
-        }
-    }
-
-    /// QA: the bar hides on Tools while the keyboard is up, and returns after Done
-    /// on the same tab. Sheets keep the bar. This does not assign `tab`.
-    private var showsFloatingTabBar: Bool {
-        ToolsKeyboardPass.showsFloatingTabBar(
-            onToolsTab: tab == .tools,
-            keyboardVisible: toolsKeyboardVisible,
-            sheetPresented: toolsKeyboardSheet
-        )
-    }
-
-    private var toolsKeyboardClearanceActive: Bool {
-        tab == .tools && toolsKeyboardVisible && !toolsKeyboardSheet
     }
 
     /// Files, AirDrop, or the share sheet opened an export. The sheet shows that file.
+    /// Over the size limit, or when the size cannot be read, the bytes are not loaded.
     private func openImport(from url: URL) {
-        if let file = try? ImportFileAccess.read(url: url) {
-            importPreload = file
-        } else {
+        do {
+            importPreload = try ImportFileAccess.read(url: url)
+            importLimitFailure = nil
+        } catch let error as ImportLimitError {
+            importPreload = nil
+            importLimitFailure = error
+        } catch {
             importPreload = ImportReadFile(
                 name: url.lastPathComponent.isEmpty ? "Export" : url.lastPathComponent,
                 data: Data()
             )
+            importLimitFailure = nil
         }
         showImport = true
     }
@@ -182,6 +158,7 @@ struct RootView: View {
     private func finishImport(_ report: ImportReport) {
         showImport = false
         importPreload = nil
+        importLimitFailure = nil
         showingAddRigMove = false
         logPath = report.logPath
         if let book = report.logPath.first {

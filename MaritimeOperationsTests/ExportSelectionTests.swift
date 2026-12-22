@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import MaritimeOperations
 
 /// Export tab: date-range filtering, DP isolation, zero-books share gate, empty range, disclaimer.
@@ -22,16 +23,35 @@ struct ExportSelectionTests {
 
     // MARK: Defaults / chips
 
-    @Test func defaultsThisYearUsesJan1OrEarliestIfLater() {
+    @Test func defaultSpansExactlySevenCalendarDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 18))!
+        let filter = ExportDateFilter.defaults(earliestEntry: day(2026, 1, 1), now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let from = calendar.startOfDay(for: filter.from!)
+        let to = calendar.startOfDay(for: filter.to!)
+        let expectedFrom = calendar.date(byAdding: .day, value: -6, to: today)!
+        #expect(calendar.isDate(from, inSameDayAs: expectedFrom))
+        #expect(calendar.isDate(to, inSameDayAs: today))
+        let nightsBetween = calendar.dateComponents([.day], from: from, to: to).day
+        #expect(nightsBetween == 6)
+        #expect((nightsBetween ?? 0) + 1 == 7)
+        #expect(filter.contains(from, calendar: calendar))
+        #expect(filter.contains(to, calendar: calendar))
+        #expect(!filter.contains(calendar.date(byAdding: .day, value: -1, to: from)!, calendar: calendar))
+    }
+
+    @Test func thisYearUsesJan1OrEarliestIfLater() {
         let now = day(2026, 10, 12)
         let jan1 = day(2026, 1, 1)
-        let early = ExportDateFilter.defaults(earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
+        let early = ExportDateFilter.applied(.thisYear, earliestEntry: day(2025, 6, 1), now: now, calendar: cal)
         #expect(early.quickRange == .thisYear)
         #expect(cal.isDate(early.from!, inSameDayAs: jan1))
         #expect(cal.isDate(early.to!, inSameDayAs: now))
 
         let lateEarliest = day(2026, 3, 15)
-        let late = ExportDateFilter.defaults(earliestEntry: lateEarliest, now: now, calendar: cal)
+        let late = ExportDateFilter.applied(.thisYear, earliestEntry: lateEarliest, now: now, calendar: cal)
         #expect(cal.isDate(late.from!, inSameDayAs: lateEarliest))
     }
 
@@ -48,8 +68,11 @@ struct ExportSelectionTests {
         let filter = ExportDateFilter.applied(.last90Days, earliestEntry: nil, now: now, calendar: cal)
         #expect(filter.quickRange == .last90Days)
         #expect(filter.contains(day(2026, 7, 15), calendar: cal))
-        #expect(!filter.contains(day(2026, 7, 13), calendar: cal))
+        #expect(!filter.contains(day(2026, 7, 14), calendar: cal))
         #expect(filter.contains(now, calendar: cal))
+        let from = cal.startOfDay(for: filter.from!)
+        let to = cal.startOfDay(for: filter.to!)
+        #expect((cal.dateComponents([.day], from: from, to: to).day ?? 0) + 1 == 90)
     }
 
     // MARK: Share gate
@@ -159,6 +182,36 @@ struct ExportSelectionTests {
         #expect(text.contains(ExportDisclaimer.text))
         #expect(text.contains(ExportDisclaimer.previewFooter))
         #expect(text.contains("DP ·"))
+    }
+
+    /// Locked slim footer. Share stays ~60% of the row, Print the rest, and the bar is the chrome plus the tab bar.
+    @Test func slimFooterMetricsMatchTheLockedSpec() {
+        #expect(ExportFooterMetrics.chromeHeight == 70)
+        #expect(ExportFooterMetrics.buttonHeight == 50)
+        #expect(ExportFooterMetrics.buttonHeight >= ExportFooterMetrics.minimumHitHeight)
+        #expect(ExportFooterMetrics.minimumHitHeight == 44)
+        #expect(ExportFooterMetrics.sidePadding == 16)
+        #expect(ExportFooterMetrics.topPadding == 12)
+        #expect(ExportFooterMetrics.bottomGap == 8)
+        #expect(ExportFooterMetrics.buttonGap == 8)
+        #expect(ExportFooterMetrics.fadeHeight == 16)
+        #expect(ExportFooterMetrics.cornerRadius == 16)
+        #expect(ExportFooterMetrics.disabledOpacity == 0.4)
+        #expect(ExportFooterMetrics.shareWidthFraction == 0.6)
+        #expect(ExportFooterMetrics.printWidthFraction == 0.4)
+        #expect(abs((ExportFooterMetrics.shareWidthFraction + ExportFooterMetrics.printWidthFraction) - 1) < 0.000_1)
+        #expect(ExportFooterMetrics.stacksButtons(accessibilitySize: false) == false)
+        #expect(ExportFooterMetrics.stacksButtons(accessibilitySize: true))
+        #expect(ExportCopyFeedback.announcement == "Summary copied")
+
+        let widths = ExportFooterMetrics.buttonWidths(rowWidth: 308)
+        #expect(abs(widths.share - 180) < 0.01)
+        #expect(abs(widths.print - 120) < 0.01)
+        #expect(abs((widths.share + widths.print) - 300) < 0.01)
+
+        #expect(ExportFooterMetrics.contentInset(tabBarHeight: 62) == 132)
+        #expect(ExportFooterMetrics.resolvedTabBarHeight(0) == ExportFooterMetrics.tabBarFallback)
+        #expect(ExportFooterMetrics.contentInset(tabBarHeight: 0) == 70 + ExportFooterMetrics.tabBarFallback)
     }
 }
 

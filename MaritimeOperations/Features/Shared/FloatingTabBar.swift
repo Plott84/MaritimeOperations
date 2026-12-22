@@ -26,6 +26,16 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .export: return "doc.text"
         }
     }
+
+    /// Right-rail identifier. The button keeps `tab_*` so existing UI tests still find it.
+    var railAccessibilityIdentifier: String {
+        switch self {
+        case .main: "railTab.main"
+        case .log: "railTab.entries"
+        case .tools: "railTab.tools"
+        case .export: "railTab.export"
+        }
+    }
 }
 
 struct FloatingTabBar: View {
@@ -37,6 +47,8 @@ struct FloatingTabBar: View {
             ForEach(AppTab.allCases) { tab in
                 let selected = selection == tab
                 Button {
+                    // Re-tap leaves the binding alone so the selection haptic does not fire.
+                    guard selection != tab else { return }
                     selection = tab
                 } label: {
                     VStack(spacing: 4) {

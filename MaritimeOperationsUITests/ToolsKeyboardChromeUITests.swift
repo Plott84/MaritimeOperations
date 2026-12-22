@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import XCTest
 
 /// QA pass rules for Catenary Depth while the keyboard is up.

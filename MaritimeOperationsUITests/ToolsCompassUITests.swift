@@ -29,7 +29,7 @@ final class ToolsCompassUITests: XCTestCase {
 
     func testGroupedToolsAndCompassError() throws {
         let app = XCUIApplication.launchedClean()
-        app.buttons["tab_tools"].tap()
+        app.selectTab("tab_tools")
 
         for kind in ["gyro", "catenary", "winch", "chainLocker", "craneHeel", "portUnlocode"] {
             XCTAssertTrue(app.descendants(matching: .any)["toolTile.\(kind)"].waitForExistence(timeout: 5), kind)
@@ -84,7 +84,7 @@ final class ToolsCompassUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Aid, not authority."].exists)
         snap(app, "04-compass-filled-result")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         let status = app.descendants(matching: .any)["toolTile.gyro"]
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         sleep(1)
@@ -108,7 +108,7 @@ final class ToolsCompassUITests: XCTestCase {
         sleep(1)
         snap(app, "06-compass-polar")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tapBack()
         XCTAssertTrue(app.descendants(matching: .any)["toolTile.gyro"].waitForExistence(timeout: 5))
         app.descendants(matching: .any)["toolTile.gyro"].tap()
         XCTAssertTrue(app.navigationBars["Gyro & Compass"].waitForExistence(timeout: 5))

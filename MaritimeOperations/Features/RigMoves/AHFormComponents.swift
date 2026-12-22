@@ -24,6 +24,7 @@ struct AHSectionCard<Content: View>: View {
                 .padding(.bottom, 6)
                 content()
             }
+            .scrollTargetLayout()
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
