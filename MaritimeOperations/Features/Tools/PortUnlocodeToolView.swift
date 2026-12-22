@@ -367,10 +367,22 @@ final class PortUnlocodeToolModel {
         do {
             ports = try PortUnlocodeCatalog.loadBundled()
             isLoaded = true
+            applyDemoPortIfNeeded()
         } catch {
             loadError = "Could not read the port list."
             isLoaded = true
         }
+    }
+
+    /// Screenshot launches open the Port map on NOOSL. Setting the query clears `selectedID`,
+    /// so the pin is applied after that.
+    private func applyDemoPortIfNeeded() {
+        #if DEBUG
+        guard LaunchEnvironment.usesDemoData else { return }
+        guard let port = ports.first(where: { $0.code == DemoDataSeeder.portCode }) else { return }
+        query = port.code
+        selectedID = port.id
+        #endif
     }
 }
 

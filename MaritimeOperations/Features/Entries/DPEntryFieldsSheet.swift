@@ -124,7 +124,7 @@ struct DPEntryFieldsSheet: View {
             }
             .navigationTitle("DP log line")
             .navigationBarTitleDisplayMode(.inline)
-            .systemGlassNavigation()
+            .pinnedEntrySheetNavigation()
             .toolbar {
                 if isConfirm {
                     ToolbarItem(placement: .cancellationAction) {

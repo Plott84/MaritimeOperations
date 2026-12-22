@@ -95,9 +95,7 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
     // MARK: - Navigation
 
     private func openCatenary(_ app: XCUIApplication) {
-        let tools = app.buttons["tab_tools"]
-        XCTAssertTrue(tools.waitForExistence(timeout: 8), "Tools tab missing")
-        tools.tap()
+        app.selectTab("tab_tools")
         XCTAssertTrue(app.navigationBars["Tools"].waitForExistence(timeout: 5))
         let tile = app.descendants(matching: .any)["toolTile.catenary"]
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "Catenary tile missing")

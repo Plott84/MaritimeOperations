@@ -5,7 +5,7 @@ import Observation
 @Observable
 @MainActor
 final class ActiveDPSessionStore {
-    private static let startedAtKey = "activeDPSession.startedAt"
+    static let startedAtKey = "activeDPSession.startedAt"
     private static let vesselKey = "activeDPSession.vessel"
     private static let rigKey = "activeDPSession.rig"
     private static let vesselTypeKey = "activeDPSession.vesselType"
@@ -45,9 +45,10 @@ final class ActiveDPSessionStore {
 
     var isRunning: Bool { startedAt != nil }
 
-    init() {
-        let defaults = UserDefaults.standard
-        if let interval = defaults.object(forKey: Self.startedAtKey) as? Double {
+    /// `loadRunningTimer` is false for `-MODemoData`, so a screenshot launch shows 00:00 Ready
+    /// and leaves the saved timer key untouched for the next normal launch.
+    init(defaults: UserDefaults = .standard, loadRunningTimer: Bool = !LaunchEnvironment.usesDemoData) {
+        if loadRunningTimer, let interval = defaults.object(forKey: Self.startedAtKey) as? Double {
             startedAt = Date(timeIntervalSince1970: interval)
         }
         vessel = defaults.string(forKey: Self.vesselKey) ?? ""

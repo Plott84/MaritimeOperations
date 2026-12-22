@@ -1,9 +1,10 @@
 import Testing
 import Foundation
 import SwiftData
+import XCTest
 @testable import MaritimeOperations
 
-/// Import: CSV/PDF parse, merge, replace scope, and the gates that keep a bad file from writing.
+/// Import: CSV/PDF parse, merge, replace scope, the size limit, and the gates that keep a bad file from writing.
 struct ImportTests {
     private let cal: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -490,7 +491,226 @@ struct ImportTests {
         #expect(payload.dp.map(\.vessel) == ["Disk"])
     }
 
+    // MARK: - Size limit (REC-06)
+
+    @Test func limitIsFiveDecimalMegabytes() {
+        #expect(ImportLimits.maxFileBytes == 5_000_000)
+        #expect(ImportErrorCopy.tooLargeJustOverKey == "import.error.tooLarge.justOver")
+        #expect(ImportLimitCopy.tooLargeIdentifier == "importErrorTooLarge")
+        #expect(ImportLimitCopy.unknownSizeIdentifier == "importErrorUnknownSize")
+    }
+
+    @Test func validateAcceptsExactlyFiveMillionBytes() {
+        assertSuccess(ImportValidator.validate(byteCount: 5_000_000))
+    }
+
+    @Test func validateRejectsOneByteOverFiveMillion() {
+        assertFailure(ImportValidator.validate(byteCount: 5_000_001), .tooLarge(byteCount: 5_000_001))
+    }
+
+    @Test func validateRejectsAFileWellOverTheLimit() {
+        assertFailure(ImportValidator.validate(byteCount: 50_000_000), .tooLarge(byteCount: 50_000_000))
+    }
+
+    @Test func validateRejectsAnUnreadableSize() {
+        assertFailure(ImportValidator.validate(byteCount: nil), .unknownSize)
+    }
+
+    @Test func oneByteOverFormatsWithFiveAndMB() {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        formatter.allowedUnits = [.useKB, .useMB]
+        let text = formatter.string(fromByteCount: 5_000_001)
+        #expect(ImportLimitFormatting.fileSize(5_000_001) == text)
+        #expect(text.contains("5"))
+        #expect(text.contains("MB"))
+    }
+
+    @Test func rejectedImportCopyInEnglishAndNorwegian() throws {
+        let formatter = ImportLimitFormatting.byteCountFormatter()
+        let justOverSize = formatter.string(fromByteCount: 5_000_001)
+        let limitSize = formatter.string(fromByteCount: Int64(ImportLimits.maxFileBytes))
+        let sixMegabytes = formatter.string(fromByteCount: 6_000_000)
+        #expect(justOverSize == limitSize)
+        #expect(sixMegabytes != limitSize)
+
+        let file = "Export.csv"
+        // `String(localized:locale:)` does not select the language table. Read each lproj.
+        for code in ["en", "en-US", "nb", "nb-NO"] {
+            let bundle = try localizedBundle(code)
+            let lead = String(localized: "import.error.rejected.lead", bundle: bundle)
+            let justOverText = String(localized: "import.error.tooLarge.justOver", bundle: bundle)
+            let overLimitText = String(localized: "import.error.tooLarge.overLimit", bundle: bundle)
+            let unknownText = String(localized: "import.error.unknownSize.reason", bundle: bundle)
+            #expect(lead == rejectedLead(code))
+            #expect(justOverText == justOverReason(code))
+            #expect(overLimitText == overLimitReason(code))
+            #expect(unknownText == unknownSizeReason(code))
+            #expect(String(localized: "import.error.tooLarge.title", bundle: bundle) == tooLargeTitle(code))
+            #expect(String(localized: "import.error.unknownSize.title", bundle: bundle) == unknownSizeTitle(code))
+            #expect(String(localized: "import.error.chooseAnotherFile", bundle: bundle) == chooseAnotherFile(code))
+            #expect(String(localized: "import.error.cancel", bundle: bundle) == cancelTitle(code))
+            #expect("\(lead)\n\(file)\n\(justOverText)" == "\(rejectedLead(code))\n\(file)\n\(justOverReason(code))")
+            #expect("\(lead)\n\(file)\n\(overLimitText)" == "\(rejectedLead(code))\n\(file)\n\(overLimitReason(code))")
+            #expect("\(lead)\n\(file)\n\(unknownText)" == "\(rejectedLead(code))\n\(file)\n\(unknownSizeReason(code))")
+        }
+    }
+
+    @Test func aNormalExportStaysInsideBothLimitsAndCanBeImported() throws {
+        let entry = DPEntry(source: .manual, date: day(2026, 9, 1), durationHours: 2, vessel: "Inside")
+        let csv = try encode(dp: [entry])
+        let data = Data(csv.utf8)
+        let payload = try ImportExchange.parse(data: data, filename: "inside.csv")
+        #expect(payload.recordCount == 1)
+        assertSuccess(ImportValidator.validate(byteCount: data.count))
+        var session = ImportSession()
+        session.mode = .replaceBooks
+        #expect(session.receiveFile(name: "inside.csv", data: data) == nil)
+        #expect(session.canImport)
+        #expect(session.mode == .merge)
+        #expect(session.payload?.recordCount == 1)
+        #expect(ImportWriteGate.shouldWrite(canImport: session.canImport, mode: session.mode, replaceConfirmed: false))
+    }
+
+    @Test func oversizedBytesAreNotImportableAndDoNotPassTheWriteGate() {
+        var session = ImportSession()
+        session.mode = .replaceBooks
+        let bytes = ImportLimits.maxFileBytes + 1
+        let failure = session.receiveFile(name: "huge.csv", data: Data(count: bytes))
+        #expect(failure == .tooLarge(byteCount: bytes, fileName: "huge.csv"))
+        let locale = Locale(identifier: "en_US")
+        #expect(failure?.message(locale: locale) == ImportErrorCopy.tooLargeMessage(
+            byteCount: bytes,
+            fileName: "huge.csv",
+            formatter: ImportLimitFormatting.byteCountFormatter(),
+            locale: locale
+        ))
+        #expect(!session.canImport)
+        #expect(session.payload == nil)
+        #expect(session.inlineError == nil)
+        #expect(session.mode == .merge)
+        #expect(!ImportWriteGate.shouldWrite(canImport: session.canImport, mode: .merge, replaceConfirmed: true))
+        #expect(!ImportWriteGate.shouldWrite(canImport: session.canImport, mode: .replaceBooks, replaceConfirmed: true))
+    }
+
+    @Test func rejectOverLimitDropsAPreviouslyValidFileSoItCannotBeWritten() throws {
+        let entry = DPEntry(source: .manual, date: day(2026, 9, 2), durationHours: 1, vessel: "Kept")
+        let csv = try encode(dp: [entry])
+        var session = ImportSession()
+        session.mode = .replaceBooks
+        #expect(session.receiveFile(name: "kept.csv", data: Data(csv.utf8)) == nil)
+        #expect(session.canImport)
+        session.rejectOverLimit()
+        #expect(!session.canImport)
+        #expect(session.payload == nil)
+        #expect(session.mode == .merge)
+        #expect(!ImportWriteGate.shouldWrite(canImport: session.canImport, mode: .replaceBooks, replaceConfirmed: true))
+    }
+
+    @Test func readAcceptsAFileExactlyAtTheByteLimit() throws {
+        let bytes = ImportLimits.maxFileBytes
+        let url = try makeSizedFile(bytes: bytes)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let values = try url.resourceValues(forKeys: [.fileSizeKey])
+        #expect(values.fileSize == bytes)
+        let file = try ImportFileAccess.read(url: url)
+        #expect(file.data.count == bytes)
+        assertSuccess(ImportValidator.validate(byteCount: file.data.count))
+    }
+
+    @Test func readRejectsAFileOneByteOverTheLimit() throws {
+        let bytes = ImportLimits.maxFileBytes + 1
+        let url = try makeSizedFile(bytes: bytes)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let values = try url.resourceValues(forKeys: [.fileSizeKey])
+        #expect(values.fileSize == bytes)
+        do {
+            _ = try ImportFileAccess.read(url: url)
+            Issue.record("Expected the size limit to reject the file")
+        } catch let error as ImportLimitError {
+            #expect(error == .tooLarge(byteCount: bytes, fileName: url.lastPathComponent))
+            #expect(error.accessibilityIdentifier == "importErrorTooLarge")
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+    }
+
     // MARK: - Helpers
+
+    private func assertSuccess(_ result: Result<Void, ImportLimitFailure>) {
+        if case .failure(let error) = result {
+            Issue.record("Expected success, got \(error)")
+        }
+    }
+
+    private func assertFailure(_ result: Result<Void, ImportLimitFailure>, _ expected: ImportLimitFailure) {
+        switch result {
+        case .success:
+            Issue.record("Expected \(expected)")
+        case .failure(let error):
+            #expect(error == expected)
+        }
+    }
+
+    /// `ImportStore` is an enum. `DPEntry` is a class in the app target, so this is the app bundle.
+    private func localizedBundle(_ code: String) throws -> Bundle {
+        let appBundle = Bundle(for: DPEntry.self)
+        let path = try XCTUnwrap(appBundle.path(forResource: code, ofType: "lproj"))
+        return try XCTUnwrap(Bundle(path: path))
+    }
+
+    private func isNorwegian(_ code: String) -> Bool {
+        code == "nb" || code == "nb-NO" || code == "nb_NO"
+    }
+
+    private func rejectedLead(_ code: String) -> String {
+        isNorwegian(code)
+            ? "Ikke importert. Oppføringene dine er uendret."
+            : "Not imported. Your entries are unchanged."
+    }
+
+    private func justOverReason(_ code: String) -> String {
+        isNorwegian(code)
+            ? "Denne filen er så vidt over 5 MB."
+            : "This file is just over 5 MB."
+    }
+
+    private func overLimitReason(_ code: String) -> String {
+        isNorwegian(code)
+            ? "Filen er over størrelsesgrensen"
+            : "File is over the size limit"
+    }
+
+    private func unknownSizeReason(_ code: String) -> String {
+        isNorwegian(code)
+            ? "Kunne ikke lese filens størrelse"
+            : "Couldn't read this file's size"
+    }
+
+    private func tooLargeTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Filen er for stor" : "File too large"
+    }
+
+    private func unknownSizeTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Kan ikke sjekke denne filen" : "Can't check this file"
+    }
+
+    private func chooseAnotherFile(_ code: String) -> String {
+        isNorwegian(code) ? "Velg en annen fil" : "Choose Another File"
+    }
+
+    private func cancelTitle(_ code: String) -> String {
+        isNorwegian(code) ? "Avbryt" : "Cancel"
+    }
+
+    /// Real bytes, so `.fileSizeKey` is the logical size and not a sparse-file quirk.
+    private func makeSizedFile(bytes: Int) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("import-limit-\(UUID().uuidString).csv")
+        try Data(count: bytes).write(to: url)
+        return url
+    }
+
 
     private func encode(
         books: ExportBookSelection = ExportBookSelection(),
@@ -649,5 +869,26 @@ struct ImportStoreTests {
         #expect(report.booksChanged == [.dp])
         #expect(report.logPath == [.dp])
         #expect(report.toastText == "Added 1 entry. Skipped 1 duplicate.")
+    }
+
+    @Test func aRejectedOversizedFileLeavesExistingEntriesUnchanged() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let kept = DPEntry(source: .manual, date: .now, durationHours: 2, vessel: "Stay")
+        kept.notes = "original"
+        context.insert(kept)
+        try context.save()
+
+        var session = ImportSession()
+        let bytes = ImportLimits.maxFileBytes + 1
+        let failure = session.receiveFile(name: "huge.csv", data: Data(count: bytes))
+        #expect(failure == .tooLarge(byteCount: bytes, fileName: "huge.csv"))
+        #expect(session.payload == nil)
+        #expect(!ImportWriteGate.shouldWrite(canImport: session.canImport, mode: .merge, replaceConfirmed: true))
+
+        let rows = try context.fetch(FetchDescriptor<DPEntry>())
+        #expect(rows.map(\.id) == [kept.id])
+        #expect(rows.first?.vessel == "Stay")
+        #expect(rows.first?.notes == "original")
     }
 }

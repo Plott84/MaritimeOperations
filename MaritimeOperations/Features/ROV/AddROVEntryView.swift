@@ -85,7 +85,7 @@ struct AddROVEntryView: View {
             }
             .navigationTitle(existing == nil ? "New ROV entry" : "Edit ROV entry")
             .navigationBarTitleDisplayMode(.inline)
-            .systemGlassNavigation()
+            .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

@@ -1,17 +1,24 @@
 import Foundation
 import SwiftData
 
-/// UI-test launch switches. Only honoured in DEBUG builds and only when a UI test passes
-/// the argument, so a normal launch (and any Release build) always uses the real on-disk
-/// store and the real saved timer.
+/// UI-test and screenshot launch switches. Only honoured in DEBUG builds, so a normal
+/// launch and any Release build use the real on-disk store, the real saved timer, and the
+/// real welcome flag.
 ///
 /// - `-UITestResetState`: in-memory SwiftData store + clear this app's saved UserDefaults
 ///   (running DP timer, session fields, eligibility rule). Every UI test launches with this.
 /// - `-UITestInMemoryStore`: in-memory store only, keeps UserDefaults. Used when a test
 ///   relaunches the app to check that a running timer survives.
+/// - `-MODemoData`: in-memory store seeded with made-up sample rows. Never opens the on-disk
+///   store. The DP timer is left idle. Pass `YES` after the flag so it does not swallow the
+///   next argument.
+/// - `-MOSkipWelcome`: hides the first-launch welcome card without setting `hasSeenWelcome`.
+///   UI tests pass this. Demo data hides the card on its own.
 enum LaunchEnvironment {
     static let resetStateArgument = "-UITestResetState"
     static let inMemoryStoreArgument = "-UITestInMemoryStore"
+    static let demoDataArgument = "-MODemoData"
+    static let skipWelcomeArgument = "-MOSkipWelcome"
 
     static var resetsState: Bool {
         #if DEBUG
@@ -21,9 +28,32 @@ enum LaunchEnvironment {
         #endif
     }
 
+    static var usesDemoData: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains(demoDataArgument)
+        #else
+        false
+        #endif
+    }
+
+    static var skipsWelcome: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains(skipWelcomeArgument)
+        #else
+        false
+        #endif
+    }
+
+    /// True when any debug launch flag asks for an in-memory store.
+    static func requestsMemoryStore(arguments: [String]) -> Bool {
+        arguments.contains(demoDataArgument)
+            || arguments.contains(resetStateArgument)
+            || arguments.contains(inMemoryStoreArgument)
+    }
+
     static var usesInMemoryStore: Bool {
         #if DEBUG
-        resetsState || ProcessInfo.processInfo.arguments.contains(inMemoryStoreArgument)
+        requestsMemoryStore(arguments: ProcessInfo.processInfo.arguments)
         #else
         false
         #endif

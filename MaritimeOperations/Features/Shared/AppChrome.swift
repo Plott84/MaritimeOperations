@@ -80,6 +80,23 @@ extension View {
             .scrollEdgeEffectStyle(.hard, for: .top)
     }
 
+    /// Add and edit sheets. Cancel and Save stay reachable while the form scrolls.
+    ///
+    /// iOS 27 resolves `ToolbarMinimizationBehavior.automatic` to minimize the
+    /// navigation bar on scroll down on iPhone Duo, open and folded. The bar
+    /// leaves with the form, and VoiceOver loses Save until the scroll reverses.
+    /// On other iPhones that automatic value stays expanded, so `.never` matches
+    /// the bar they already show. Browsing screens keep the system default.
+    @ViewBuilder
+    func pinnedEntrySheetNavigation() -> some View {
+        if #available(iOS 27.0, *) {
+            systemGlassNavigation()
+                .toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            systemGlassNavigation()
+        }
+    }
+
     /// Prominent glass Save. Teal tint, label ink from `onTeal`.
     func glassProminentSave() -> some View {
         self
