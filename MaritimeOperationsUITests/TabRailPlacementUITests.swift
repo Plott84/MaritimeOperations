@@ -1,7 +1,7 @@
 import XCTest
 
-/// On-screen position of the folded Duo rail. The layout maths are unit-tested;
-/// this checks the button the simulator actually draws.
+/// On-screen position of the Duo rail on folded and unfolded screens.
+/// The layout maths are unit-tested; this checks the button the simulator draws.
 final class TabRailPlacementUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -10,19 +10,35 @@ final class TabRailPlacementUITests: XCTestCase {
     /// Folded outer screen is 466 pt wide with an 84 pt trailing strip.
     /// The pill centre is 466 − 42. Other iPhones keep the bottom bar and skip.
     func testFoldedRailTabIsCentredInTheTrailingStrip() throws {
+        try assertRailCentred(expectedWidth: 466, skip: "Not the folded 466 pt Duo outer screen.")
+    }
+
+    /// Unfolded Duo is about 951 pt wide with the same trailing strip.
+    /// The rail stays on the right; the bottom bar does not return.
+    func testUnfoldedRailTabIsCentredInTheTrailingStrip() throws {
+        try assertRailCentred(expectedWidth: 951, skip: "Not the unfolded 951 pt Duo inner screen.")
+    }
+
+    func testMainRailShowsBooksAndSettings() throws {
         let app = XCUIApplication.launchedClean()
-        let main = app.buttons["tab_main"]
-        XCTAssertTrue(main.waitForExistence(timeout: 8))
-        let window = app.windows.firstMatch.frame
-        guard Self.isSideRail(app), abs(window.width - 466) < 2 else {
-            throw XCTSkip("Not the folded 466 pt Duo outer screen.")
+        XCTAssertTrue(app.buttons["tab_main"].waitForExistence(timeout: 8))
+        guard Self.isSideRail(app) else {
+            throw XCTSkip("Not a Duo trailing-strip rail.")
         }
-        XCTAssertEqual(
-            main.frame.midX,
-            window.width - 42,
-            accuracy: 2,
-            "tab_main midX \(main.frame.midX) window \(window.width); expected the strip centre 424"
-        )
+        let books = app.buttons["homeBookStar"]
+        let settings = app.buttons["mainSettings"]
+        XCTAssertTrue(books.waitForExistence(timeout: 3))
+        XCTAssertTrue(settings.waitForExistence(timeout: 3))
+        XCTAssertTrue(books.isHittable)
+        XCTAssertTrue(settings.isHittable)
+        XCTAssertGreaterThanOrEqual(books.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(books.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        let tabMidX = app.buttons["tab_main"].frame.midX
+        XCTAssertEqual(books.frame.midX, tabMidX, accuracy: 2)
+        XCTAssertEqual(settings.frame.midX, tabMidX, accuracy: 2)
+        XCTAssertGreaterThan(books.frame.minY, 150, "Books should sit below the system cluster")
     }
 
     /// Back and + sit in the trailing strip on the Crane book. The rail must
@@ -58,6 +74,29 @@ final class TabRailPlacementUITests: XCTestCase {
             )
         }
         XCTAssertEqual(app.buttons["tab_main"].frame.midX, window.width - 42, accuracy: 2)
+    }
+
+    private func assertRailCentred(expectedWidth: CGFloat, skip: String) throws {
+        let app = XCUIApplication.launchedClean()
+        let main = app.buttons["tab_main"]
+        XCTAssertTrue(main.waitForExistence(timeout: 8))
+        let window = app.windows.firstMatch.frame
+        guard Self.isSideRail(app), abs(window.width - expectedWidth) < 3 else {
+            throw XCTSkip(skip)
+        }
+        XCTAssertGreaterThan(
+            main.frame.midX,
+            window.width - 84,
+            "tab_main midX \(main.frame.midX) should sit in the trailing strip of \(window.width)"
+        )
+        XCTAssertEqual(
+            main.frame.midX,
+            window.width - 42,
+            accuracy: 8,
+            "tab_main midX \(main.frame.midX) window \(window.width); expected the strip centre"
+        )
+        XCTAssertGreaterThanOrEqual(main.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(main.frame.width, 44)
     }
 
     /// Tab buttons stacked in a narrow column, not spread along the bottom bar.

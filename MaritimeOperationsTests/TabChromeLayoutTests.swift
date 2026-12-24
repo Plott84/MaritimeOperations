@@ -2,8 +2,8 @@ import SwiftUI
 import Testing
 @testable import MaritimeOperations
 
-/// Folded outer screen vs bottom bar. The decision is the safe-area geometry,
-/// not a device name.
+/// Trailing-strip rail vs bottom bar. The decision is the safe-area geometry,
+/// not a device name or size class.
 @MainActor
 struct TabChromeLayoutTests {
     @Test func compactWithLargeTrailingInsetUsesRail() {
@@ -11,9 +11,14 @@ struct TabChromeLayoutTests {
         #expect(layout == .rail)
     }
 
-    @Test func regularWidthKeepsBottomBar() {
-        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 85) == .bottomBar)
-        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 200) == .bottomBar)
+    @Test func regularWidthWithTrailingStripUsesRail() {
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 85) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 200) == .rail)
+    }
+
+    @Test func regularWidthWithoutTrailingStripKeepsBottomBar() {
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 0) == .bottomBar)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 20, trailing: 20) == .bottomBar)
     }
 
     @Test func compactWithoutTrailingInsetKeepsBottomBar() {
@@ -23,18 +28,31 @@ struct TabChromeLayoutTests {
 
     @Test func equalLeadingAndTrailingKeepsBottomBar() {
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 47, trailing: 47) == .bottomBar)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 47, trailing: 47) == .bottomBar)
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 0, trailing: 0) == .bottomBar)
     }
 
     @Test func trailingMustLeadByAtLeast44Points() {
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 0, trailing: 43.9) == .bottomBar)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 43.9) == .bottomBar)
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 0, trailing: 44) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 44) == .rail)
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 10, trailing: 54) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 10, trailing: 54) == .rail)
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 10, trailing: 53.9) == .bottomBar)
     }
 
-    @Test func unspecifiedSizeClassKeepsBottomBar() {
-        #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 100) == .bottomBar)
+    @Test func unspecifiedSizeClassUsesTheSameTrailingRule() {
+        #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 100) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 0) == .bottomBar)
+    }
+
+    @Test func sizeClassDoesNotChangeTheRailDecision() {
+        let compact = TabChromeLayout.resolve(sizeClass: .compact, leading: 0, trailing: 84)
+        let regular = TabChromeLayout.resolve(sizeClass: .regular, leading: 0, trailing: 84)
+        #expect(compact == .rail)
+        #expect(regular == .rail)
+        #expect(compact == regular)
     }
 
     @Test func foldedDuoWindowCentresTheRailInTheTrailingStrip() {
@@ -50,6 +68,69 @@ struct TabChromeLayoutTests {
         #expect(abs(band.x - expectedX) < 0.001)
         #expect(abs(expectedX - 392) < 0.001)
         #expect(abs((expectedX + TabRailMetrics.width) - 456) < 0.001)
+        #expect(abs(TabRailPlacement.stripCenterX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 424) < 0.001)
+        #expect(abs(TabRailPlacement.pillMinX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 392) < 0.001)
+        #expect(abs(TabRailPlacement.overlayMinX(containerWidth: 466, trailing: 84, trailingOnRight: true) - 382) < 0.001)
+    }
+
+    /// Safe-area trailing alignment puts the pill at midX 340. Window alignment is 424.
+    @Test func foldedRailUsesTheWindowTrailingEdgeNotTheSafeAreaEdge() {
+        let windowMidX = TabRailPlacement.stripCenterX(
+            containerWidth: 466,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        let safeAreaWidth: CGFloat = 466 - 84
+        let misplacedMidX = TabRailPlacement.stripCenterX(
+            containerWidth: safeAreaWidth,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        #expect(abs(windowMidX - 424) < 0.001)
+        #expect(abs(misplacedMidX - 340) < 0.001)
+        #expect(abs(windowMidX - misplacedMidX - 84) < 0.001)
+        #expect(
+            abs(
+                TabRailPlacement.windowEdgeOffset(
+                    containerWidth: 466,
+                    hostMinX: 0,
+                    hostMaxX: 382,
+                    trailing: 84,
+                    trailingOnRight: true
+                ) - 84
+            ) < 0.001
+        )
+        #expect(
+            TabRailPlacement.windowEdgeOffset(
+                containerWidth: 466,
+                hostMinX: 0,
+                hostMaxX: 466,
+                trailing: 84,
+                trailingOnRight: true
+            ) == 0
+        )
+        #expect(
+            abs(
+                TabRailPlacement.windowEdgeOffset(
+                    containerWidth: 951,
+                    hostMinX: 0,
+                    hostMaxX: 867,
+                    trailing: 84,
+                    trailingOnRight: true
+                ) - 84
+            ) < 0.001
+        )
+    }
+
+    @Test func unfoldedDuoWindowCentresTheRailInTheTrailingStrip() {
+        let midX = TabRailPlacement.stripCenterX(
+            containerWidth: 951,
+            trailing: 84,
+            trailingOnRight: true
+        )
+        #expect(abs(midX - 909) < 0.001)
+        #expect(abs(TabRailPlacement.pillMinX(containerWidth: 951, trailing: 84, trailingOnRight: true) - 877) < 0.001)
+        #expect(abs(TabRailPlacement.overlayMinX(containerWidth: 951, trailing: 84, trailingOnRight: true) - 867) < 0.001)
     }
 
     /// Folded Duo is 678 pt tall with a 34 pt bottom inset. The pill’s maxY is 628.
@@ -186,5 +267,58 @@ struct TabChromeLayoutTests {
                 arguments: ["-UITestResetState", "YES", "-MOShowInsets", "YES"]
             )
         )
+    }
+
+    @Test func railHitTargetsStayAtLeast44By54() {
+        #expect(TabRailMetrics.minimumHitWidth >= 44)
+        #expect(TabRailMetrics.minimumHitHeight >= 54)
+        #expect(TabRailMetrics.width == 64)
+    }
+
+    @Test func utilityPillStartsBelowTheSystemCluster() {
+        #expect(TabUtilityPlacement.top(windowTop: 54) == 190)
+        #expect(TabUtilityPlacement.top(windowTop: 200) == 216)
+        #expect(TabRailMetrics.systemClusterFloor == 190)
+    }
+
+    @Test func utilityBandLeavesRoomAboveTheBottomTabRail() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let available = TabUtilityPlacement.availableHeight(
+            containerHeight: 678,
+            windowTop: 54,
+            bottom: 34,
+            railHeight: railHeight
+        )
+        let railTop = TabRailPlacement.anchoredTop(
+            containerHeight: 678,
+            bottom: 34,
+            railHeight: railHeight
+        )
+        #expect(available == railTop - TabRailMetrics.utilityRailGap - 190)
+        #expect(available > TabUtilityPlacement.estimatedHeight(itemCount: 2))
+        #expect(available > 0)
+    }
+
+    @Test func unfoldedDuoUtilityBandFitsAddBooksAndSettings() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let available = TabUtilityPlacement.availableHeight(
+            containerHeight: 669,
+            windowTop: 24,
+            bottom: 20,
+            railHeight: railHeight
+        )
+        #expect(available > 0)
+        #expect(TabUtilityPlacement.top(windowTop: 24) == 190)
+    }
+
+    @Test func shortUtilityBandStaysNonNegative() {
+        let available = TabUtilityPlacement.availableHeight(
+            containerHeight: 220,
+            windowTop: 47,
+            bottom: 21,
+            railHeight: 180
+        )
+        #expect(available >= 0)
+        #expect(available.isFinite)
     }
 }

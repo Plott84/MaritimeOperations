@@ -75,16 +75,12 @@ struct EntriesView: View {
         .navigationTitle("DP Entries")
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
+        .railUtilityAdd(
+            identifier: "navAddEntry",
+            accessibilityLabel: "Add entry",
+            action: { showingAdd = true }
+        )
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingAdd = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("Add entry")
-                .accessibilityIdentifier("navAddEntry")
-            }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { oldHoursFocused = false }

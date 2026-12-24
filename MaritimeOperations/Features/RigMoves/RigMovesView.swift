@@ -60,17 +60,11 @@ struct RigMovesView: View {
         .navigationTitle("Anchor handling")
         .navigationBarTitleDisplayMode(.inline)
         .systemGlassNavigation()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingAdd = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("New anchor handling entry")
-                .accessibilityIdentifier("navAddRigMove")
-            }
-        }
+        .railUtilityAdd(
+            identifier: "navAddRigMove",
+            accessibilityLabel: "New anchor handling entry",
+            action: { showingAdd = true }
+        )
         .sheet(isPresented: $showingAdd) {
             AddRigMoveView()
         }

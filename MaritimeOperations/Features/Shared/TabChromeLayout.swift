@@ -9,9 +9,10 @@ extension CGFloat {
 
 /// Which tab chrome the scene gets. Geometry only: never a device name.
 ///
-/// The rail is the folded outer screen, where the system keeps a trailing
-/// strip for the clock and Wi-Fi. Open Duo and every other iPhone stay on
-/// the bottom bar.
+/// The rail is used whenever the system keeps a trailing strip
+/// (`trailing − leading ≥ 44`), on both compact folded Duo and regular
+/// unfolded Duo. Size class does not decide the chrome. A standard iPhone
+/// without that strip stays on the bottom bar.
 nonisolated enum TabChromeLayout: Equatable {
     case bottomBar
     case rail
@@ -22,11 +23,10 @@ nonisolated enum TabChromeLayout: Equatable {
     static let minimumTrailingLead: CGFloat = 44
 
     static func resolve(
-        sizeClass: UserInterfaceSizeClass?,
+        sizeClass _: UserInterfaceSizeClass? = nil,
         leading: CGFloat,
         trailing: CGFloat
     ) -> TabChromeLayout {
-        guard sizeClass == .compact else { return .bottomBar }
         guard trailing - leading >= minimumTrailingLead else { return .bottomBar }
         return .rail
     }
@@ -68,14 +68,19 @@ nonisolated enum TabRailMetrics {
     static let paddingHorizontal: CGFloat = 4
     static let itemSpacing: CGFloat = 8
     static let iconFontSize: CGFloat = 23
-    static let labelFontSize: CGFloat = 11
     static let iconLabelSpacing: CGFloat = 3
     static let minimumHitWidth: CGFloat = 44
-    static let minimumHitHeight: CGFloat = 56
+    static let minimumHitHeight: CGFloat = 54
+    /// Labels stay inside the 64 pt pill. Dynamic Type stops at AX1.
+    static let labelScaleFloor: CGFloat = 0.75
     /// #1B2327 at about 90%. Reduce Transparency uses a solid fill.
     static let fillOpacity: CGFloat = 0.9
-    /// Teal pill behind the selected item.
-    static let selectedFillOpacity: CGFloat = 0.22
+    /// Soft fill behind the selected item. Ink stays `#EEF3F7`.
+    static let selectedFillOpacity: CGFloat = 0.16
+    /// Dynamic Island, clock, and LTE occupy the top of the trailing strip.
+    static let systemClusterFloor: CGFloat = 190
+    /// Gap between the utility pill and the tab rail.
+    static let utilityRailGap: CGFloat = 12
 }
 
 /// The vertical band the rail is centred in, in window coordinates.
@@ -183,5 +188,93 @@ nonisolated enum TabRailPlacement {
     /// Top of a bottom-anchored pill. Same on Main and Crane: it does not read the toolbar.
     static func anchoredTop(containerHeight: CGFloat, bottom: CGFloat, railHeight: CGFloat) -> CGFloat {
         anchoredMaxY(containerHeight: containerHeight, bottom: bottom) - railHeight
+    }
+
+    /// Window x of the trailing-strip centre. Folded Duo is 466 − 42 = 424.
+    /// This is the window edge, not the safe-area edge.
+    static func stripCenterX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        trailingOnRight
+            ? containerWidth - trailing / 2
+            : trailing / 2
+    }
+
+    /// Leading edge of the 64 pt pill centred in the window trailing strip.
+    static func pillMinX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        stripCenterX(
+            containerWidth: containerWidth,
+            trailing: trailing,
+            trailingOnRight: trailingOnRight
+        ) - TabRailMetrics.width / 2
+    }
+
+    /// The trailing-strip overlay occupies the window strip, `x = width − trailing`.
+    /// Aligning it to a safe-area-constrained parent shifts it left by `trailing`.
+    static func overlayMinX(
+        containerWidth: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        trailingOnRight ? (containerWidth - trailing).layoutDimension : 0
+    }
+
+    /// How far to shift a chrome-aligned rail so it sits on the window edge.
+    /// A safe-area host on folded Duo yields +84. A full-window host yields 0.
+    static func windowEdgeOffset(
+        containerWidth: CGFloat,
+        hostMinX: CGFloat,
+        hostMaxX: CGFloat,
+        trailing: CGFloat,
+        trailingOnRight: Bool
+    ) -> CGFloat {
+        guard containerWidth > 1 else {
+            return trailingOnRight ? trailing : -trailing
+        }
+        if hostMaxX <= 1, hostMinX == 0 {
+            return trailingOnRight ? trailing : -trailing
+        }
+        if trailingOnRight {
+            return containerWidth - hostMaxX
+        }
+        return -hostMinX
+    }
+}
+
+/// Upper utility pill sits below the system cluster in the trailing strip.
+nonisolated enum TabUtilityPlacement {
+    /// First y the utility pill may occupy. Never above the window top inset.
+    static func top(windowTop: CGFloat) -> CGFloat {
+        max(windowTop.layoutDimension + TabRailMetrics.verticalMargin, TabRailMetrics.systemClusterFloor)
+    }
+
+    /// Height left for the utility pill above a bottom-anchored tab rail.
+    static func availableHeight(
+        containerHeight: CGFloat,
+        windowTop: CGFloat,
+        bottom: CGFloat,
+        railHeight: CGFloat
+    ) -> CGFloat {
+        let railTop = TabRailPlacement.anchoredTop(
+            containerHeight: containerHeight,
+            bottom: bottom,
+            railHeight: railHeight
+        )
+        return (railTop - TabRailMetrics.utilityRailGap - top(windowTop: windowTop)).layoutDimension
+    }
+
+    /// Ideal utility pill height for `itemCount` rail items.
+    static func estimatedHeight(itemCount: Int) -> CGFloat {
+        guard itemCount > 0 else { return 0 }
+        let count = CGFloat(itemCount)
+        return count * TabRailMetrics.minimumHitHeight
+            + max(0, count - 1) * TabRailMetrics.itemSpacing
+            + TabRailMetrics.paddingVertical * 2
     }
 }
