@@ -22,7 +22,7 @@ struct ToolsHomeView: View {
         var id: String { title }
     }
 
-    private let sections: [Section] = [
+    private static let sections: [Section] = [
         .init(title: "DP & NAV", tools: [
             .init(kind: .gyro, title: Self.gyroCompassTitle, hint: Self.blurb(.gyro),
                   systemImage: "location.north.line",
@@ -52,7 +52,7 @@ struct ToolsHomeView: View {
             AppCanvas()
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    ForEach(sections) { section in
+                    ForEach(Self.sections) { section in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(section.title)
                                 .font(.caption.weight(.semibold))
@@ -100,7 +100,7 @@ struct ToolsHomeView: View {
 
     private func reloadStatuses() {
         var s: [ToolTile.Kind: String] = [:]
-        for tool in sections.flatMap(\.tools) {
+        for tool in Self.sections.flatMap(\.tools) {
             guard let k = tool.kind.lastResultKind else { continue }
             if k == .portUnlocode {
                 if store.load(for: k) != nil { s[tool.kind] = "searched" }
@@ -123,6 +123,19 @@ struct ToolsHomeView: View {
     static func portCountLine(_ count: Int) -> String {
         if count < 1000 { return "\(count) ports offline" }
         return String(format: "%.1fk ports offline", Double(count) / 1000)
+    }
+
+    /// Titles in list order. The accessibility-size row lays each one out as whole words.
+    static func toolTitles() -> [String] {
+        sections.flatMap(\.tools).map(\.title)
+    }
+
+    static func portStatusText(countLine: String, searched: Bool) -> String {
+        ToolsRowLayout.portStatusText(countLine: countLine, searched: searched)
+    }
+
+    static func statusLineLimit(isPortUnlocode: Bool, accessibilitySize: Bool) -> Int {
+        ToolsRowLayout.statusLineLimit(isPortUnlocode: isPortUnlocode, accessibilitySize: accessibilitySize)
     }
 
     /// Visible title of the single DP & NAV row. The destination id stays `gyro`.
@@ -162,7 +175,7 @@ struct ToolsHomeView: View {
         if tool.kind == .portUnlocode {
             // Spec: never empty. "17.6k ports offline · no searches yet" until the first search.
             guard let count = portCountText else { return ("Offline UNECE port codes", false) }
-            return (statuses[.portUnlocode] == nil ? "\(count) · no searches yet" : count, false)
+            return (Self.portStatusText(countLine: count, searched: statuses[.portUnlocode] != nil), false)
         }
         return Self.rowSubtitle(stored: statuses[tool.kind], blurb: tool.hint)
     }
@@ -230,15 +243,17 @@ struct ToolsHomeView: View {
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AppTheme.surface))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(tool.title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
+                ToolRowTitle(title: tool.title)
                 Text(st.text)
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    .lineLimit(Self.statusLineLimit(
+                        isPortUnlocode: tool.kind == .portUnlocode,
+                        accessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    ))
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: tool.kind == .portUnlocode)
                     .accessibilityIdentifier("toolStatus.\(tool.kind.rawValue)")
             }
             Spacer(minLength: 8)

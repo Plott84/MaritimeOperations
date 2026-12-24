@@ -41,23 +41,17 @@ struct HomeBookChip: View {
         .accessibilityIdentifier("homeBookChip")
     }
 
+    /// Same words as `HomeBooks.chipLine`. Pieces keep their colours; the button sets the font.
     private var chipText: Text {
-        var text = Text("On Main · ")
-            .foregroundStyle(AppTheme.textPrimary)
-            + Text("★ \(books.primary.chipTitle)")
-            .foregroundStyle(AppTheme.teal)
+        let onMain = Text("On Main · ").foregroundStyle(AppTheme.textPrimary)
+        let primaryStar = Text("★ \(books.primary.chipTitle)").foregroundStyle(AppTheme.teal)
+        let separator = Text(" · ").foregroundStyle(AppTheme.textPrimary)
+        let change = Text("Change ›").foregroundStyle(AppTheme.teal)
         if let secondary = books.secondary {
-            text = text
-                + Text(" · ")
-                .foregroundStyle(AppTheme.textPrimary)
-                + Text("★ \(secondary.chipTitle)")
-                .foregroundStyle(AppTheme.teal)
+            let secondaryStar = Text("★ \(secondary.chipTitle)").foregroundStyle(AppTheme.teal)
+            return Text("\(onMain)\(primaryStar)\(separator)\(secondaryStar)\(separator)\(change)")
         }
-        return text
-            + Text(" · ")
-            .foregroundStyle(AppTheme.textPrimary)
-            + Text("Change ›")
-            .foregroundStyle(AppTheme.teal)
+        return Text("\(onMain)\(primaryStar)\(separator)\(change)")
     }
 }
 

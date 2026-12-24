@@ -59,6 +59,8 @@ struct AddRigMoveView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
+    @State private var showDiscardConfirm = false
+    @State private var openedDraft: RigMoveDraft?
     @State private var showShipPicker = false
     @State private var showPhotoSource = false
     @State private var showLibraryPicker = false
@@ -134,7 +136,7 @@ struct AddRigMoveView: View {
             .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { attemptDismiss() }
                         .accessibilityIdentifier("rigMoveCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -148,7 +150,8 @@ struct AddRigMoveView: View {
                         .accessibilityIdentifier("ahKeyboardDone")
                 }
             }
-            .onAppear(perform: prefillFromLastEntry)
+            .entryDiscardPrompt(isDirty: isDirty, isPresented: $showDiscardConfirm) { dismiss() }
+            .onAppear(perform: openDraft)
             .sheet(isPresented: $showShipPicker) {
                 ShipPickerSheet(names: loggedShipNames) { name in
                     vessel = name
@@ -756,6 +759,63 @@ struct AddRigMoveView: View {
         guard existing == nil, !didPrefill else { return }
         didPrefill = true
         vessel = BookVesselPrefill.vessel(dpLines: entries, ahEntries: moves, rovEntries: rovEntries, craneEntries: craneEntries)
+    }
+
+    /// Capture after prefill. The prefilled ship and the default times are the opened draft.
+    private func openDraft() {
+        prefillFromLastEntry()
+        var gate = EntryFormBaseline(opened: openedDraft)
+        gate.capture(currentDraft)
+        openedDraft = gate.opened
+    }
+
+    private var isDirty: Bool {
+        EntryFormBaseline(opened: openedDraft).isDirty(currentDraft)
+    }
+
+    private var currentDraft: RigMoveDraft {
+        RigMoveDraft(
+            start: start,
+            finish: finish,
+            vessel: vessel,
+            rank: rank,
+            underTraining: underTraining,
+            rigName: rigName,
+            unitTypeRaw: unitType?.rawValue,
+            fieldArea: fieldArea,
+            jobTypeRaw: jobType?.rawValue,
+            taskRaws: Set(tasks.map(\.rawValue)),
+            controlModeRaw: controlMode?.rawValue,
+            notes: notes,
+            supervisedRaw: supervised?.rawValue,
+            anchorCountText: anchorCountText,
+            anchorIDs: anchorIDs,
+            waterDepthText: waterDepthText,
+            paidOutText: paidOutText,
+            tensionText: tensionText,
+            waveHeightText: waveHeightText,
+            windText: windText,
+            windDirection: windDirection,
+            client: client,
+            fromLocation: fromLocation,
+            toLocation: toLocation,
+            hasChain: hasChain,
+            hasWire: hasWire,
+            hasFiber: hasFiber,
+            hasSubBuoys: hasSubBuoys,
+            hasOther: hasOther,
+            otherEquipment: otherEquipment,
+            photoData: photoData,
+            isDone: isDone
+        )
+    }
+
+    private func attemptDismiss() {
+        if isDirty {
+            showDiscardConfirm = true
+        } else {
+            dismiss()
+        }
     }
 
     // MARK: Save

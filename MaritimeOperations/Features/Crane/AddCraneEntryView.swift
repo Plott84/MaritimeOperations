@@ -42,6 +42,8 @@ struct AddCraneEntryView: View {
 
     @State private var didPrefill = false
     @State private var fieldError: String?
+    @State private var showDiscardConfirm = false
+    @State private var openedDraft: CraneEntryDraft?
     /// One case per text field so the scroll view can bring the focused one above the keyboard.
     @FocusState private var focusedField: Field?
 
@@ -117,7 +119,7 @@ struct AddCraneEntryView: View {
             .pinnedEntrySheetNavigation()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { attemptDismiss() }
                         .accessibilityIdentifier("craneCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -132,7 +134,8 @@ struct AddCraneEntryView: View {
                         .accessibilityIdentifier("craneKeyboardDone")
                 }
             }
-            .onAppear(perform: prefillVessel)
+            .entryDiscardPrompt(isDirty: isDirty, isPresented: $showDiscardConfirm) { dismiss() }
+            .onAppear(perform: openDraft)
             .navigationDestination(isPresented: $showLiftWeights) {
                 CraneLiftWeightList(
                     tonnes: $liftWeightTonnes,
@@ -364,6 +367,51 @@ struct AddCraneEntryView: View {
         guard existing == nil, !didPrefill else { return }
         didPrefill = true
         vessel = BookVesselPrefill.vessel(dpLines: dpLines, ahEntries: ahEntries, rovEntries: rovEntries, craneEntries: craneEntries)
+    }
+
+    /// Capture after prefill. The prefilled ship and the default times are the opened draft.
+    private func openDraft() {
+        prefillVessel()
+        var gate = EntryFormBaseline(opened: openedDraft)
+        gate.capture(currentDraft)
+        openedDraft = gate.opened
+    }
+
+    private var isDirty: Bool {
+        EntryFormBaseline(opened: openedDraft).isDirty(currentDraft)
+    }
+
+    private var currentDraft: CraneEntryDraft {
+        CraneEntryDraft(
+            start: start,
+            end: end,
+            vessel: vessel,
+            rank: rank,
+            underTraining: underTraining,
+            craneName: craneName,
+            craneTypeRaw: craneType?.rawValue,
+            craneTypeOther: craneTypeOther,
+            fieldArea: fieldArea,
+            hoursText: hoursText,
+            liftTypeRaws: Set(liftTypes.map(\.rawValue)),
+            liftWeightTonnes: liftWeightTonnes,
+            liftWeightIsOther: liftWeightIsOther,
+            liftWeightOtherText: liftWeightOtherText,
+            wireOutText: wireOutText,
+            craneModeRaw: craneMode?.rawValue,
+            dayNightRaw: dayNight?.rawValue,
+            windText: windText,
+            waveHeightText: waveHeightText,
+            remarks: remarks
+        )
+    }
+
+    private func attemptDismiss() {
+        if isDirty {
+            showDiscardConfirm = true
+        } else {
+            dismiss()
+        }
     }
 
     private func save() {
