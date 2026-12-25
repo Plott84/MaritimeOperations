@@ -2,13 +2,21 @@ import SwiftUI
 import Testing
 @testable import MaritimeOperations
 
-/// Trailing-strip rail vs bottom bar. The decision is the safe-area geometry,
+/// Reserved-strip rail vs bottom bar. The decision is the safe-area geometry,
 /// not a device name or size class.
 @MainActor
 struct TabChromeLayoutTests {
     @Test func compactWithLargeTrailingInsetUsesRail() {
         let layout = TabChromeLayout.resolve(sizeClass: .compact, leading: 0, trailing: 85)
         #expect(layout == .rail)
+    }
+
+    /// Folded Duo landscape reports leading 84 and trailing 0. That strip is
+    /// wide enough for the same rail; the bottom bar must not return.
+    @Test func compactWithLargeLeadingInsetUsesRail() {
+        #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 84, trailing: 0) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 84, trailing: 0) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 84, trailing: 0) == .rail)
     }
 
     @Test func regularWidthWithTrailingStripUsesRail() {
@@ -42,6 +50,16 @@ struct TabChromeLayoutTests {
         #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 10, trailing: 53.9) == .bottomBar)
     }
 
+    @Test func leadingMustLeadByAtLeast44Points() {
+        #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 43.9, trailing: 0) == .bottomBar)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 43.9, trailing: 0) == .bottomBar)
+        #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 44, trailing: 0) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 44, trailing: 0) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 54, trailing: 10) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .regular, leading: 54, trailing: 10) == .rail)
+        #expect(TabChromeLayout.resolve(sizeClass: .compact, leading: 53.9, trailing: 10) == .bottomBar)
+    }
+
     @Test func unspecifiedSizeClassUsesTheSameTrailingRule() {
         #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 100) == .rail)
         #expect(TabChromeLayout.resolve(sizeClass: nil, leading: 0, trailing: 0) == .bottomBar)
@@ -53,6 +71,20 @@ struct TabChromeLayoutTests {
         #expect(compact == .rail)
         #expect(regular == .rail)
         #expect(compact == regular)
+        let compactLeading = TabChromeLayout.resolve(sizeClass: .compact, leading: 84, trailing: 0)
+        let regularLeading = TabChromeLayout.resolve(sizeClass: .regular, leading: 84, trailing: 0)
+        #expect(compactLeading == .rail)
+        #expect(regularLeading == .rail)
+        #expect(compactLeading == regularLeading)
+    }
+
+    @Test func reservedStripFollowsTheLargerSideInset() {
+        #expect(TabChromeLayout.reservedStripWidth(leading: 0, trailing: 84) == 84)
+        #expect(TabChromeLayout.reservedStripOnTrailing(leading: 0, trailing: 84))
+        #expect(TabChromeLayout.reservedStripWidth(leading: 84, trailing: 0) == 84)
+        #expect(!TabChromeLayout.reservedStripOnTrailing(leading: 84, trailing: 0))
+        #expect(TabChromeLayout.reservedStripWidth(leading: 0, trailing: 0) == 0)
+        #expect(TabChromeLayout.reservedStripOnTrailing(leading: 20, trailing: 20))
     }
 
     @Test func foldedDuoWindowCentresTheRailInTheTrailingStrip() {
@@ -107,6 +139,26 @@ struct TabChromeLayoutTests {
                 hostMaxX: 466,
                 trailing: 84,
                 trailingOnRight: true
+            ) == 0
+        )
+        #expect(
+            abs(
+                TabRailPlacement.windowEdgeOffset(
+                    containerWidth: 678,
+                    hostMinX: 84,
+                    hostMaxX: 678,
+                    trailing: 84,
+                    trailingOnRight: false
+                ) + 84
+            ) < 0.001
+        )
+        #expect(
+            TabRailPlacement.windowEdgeOffset(
+                containerWidth: 678,
+                hostMinX: 0,
+                hostMaxX: 678,
+                trailing: 84,
+                trailingOnRight: false
             ) == 0
         )
         #expect(
@@ -217,6 +269,30 @@ struct TabChromeLayoutTests {
         #expect(frame.y >= 40)
     }
 
+    /// Folded Duo landscape is 678 pt wide with an 84 pt leading strip.
+    /// The pill centre is 42, the same 10 pt margin as the portrait trailing strip.
+    @Test func foldedDuoLandscapeCentresTheRailInTheLeadingStrip() {
+        let midX = TabRailPlacement.stripCenterX(
+            containerWidth: 678,
+            trailing: 84,
+            trailingOnRight: false
+        )
+        #expect(abs(midX - 42) < 0.001)
+        #expect(abs(TabRailPlacement.pillMinX(containerWidth: 678, trailing: 84, trailingOnRight: false) - 10) < 0.001)
+        #expect(abs(TabRailPlacement.overlayMinX(containerWidth: 678, trailing: 84, trailingOnRight: false) - 0) < 0.001)
+        let frame = TabRailPlacement.frame(
+            containerWidth: 678,
+            containerHeight: 466,
+            top: 0,
+            bottom: 34,
+            trailing: 84,
+            railHeight: 260,
+            trailingOnRight: false
+        )
+        #expect(abs(frame.x - 10) < 0.001)
+        #expect(frame.x + TabRailMetrics.width <= 84)
+    }
+
     @Test func railClearsAStripItIsWiderThan() {
         #expect(TabRailPlacement.contentOverlap(trailing: 64) == 0)
         #expect(TabRailPlacement.contentOverlap(trailing: 85) == 0)
@@ -279,6 +355,70 @@ struct TabChromeLayoutTests {
         #expect(TabUtilityPlacement.top(windowTop: 54) == 190)
         #expect(TabUtilityPlacement.top(windowTop: 200) == 216)
         #expect(TabRailMetrics.systemClusterFloor == 190)
+    }
+
+    /// Folded landscape has an empty top on the reserved strip. The 190 pt clock
+    /// floor would leave the tab pill about 86 pt, which cuts off three tabs.
+    @Test func leadingStripUtilitiesStartBelowTheTopInset() {
+        #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: false) == 16)
+        #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: true) == 190)
+        #expect(TabUtilityPlacement.top(windowTop: 54, clearsSystemCluster: true) == 190)
+    }
+
+    @Test func clockFloorStaysOnlyWhenTheTrailingStripFitsTheTabPill() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let utilityHeight = TabUtilityPlacement.estimatedHeight(itemCount: 2)
+        #expect(
+            TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 678,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            !TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 466,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            !TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: false,
+                containerHeight: 466,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 669,
+                bottom: 20,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+    }
+
+    @Test func foldedLandscapeRailFitsAllFourTabs() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let utilityHeight = TabUtilityPlacement.estimatedHeight(itemCount: 2)
+        let utilityTop = TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: false)
+        let railMaxY = TabRailPlacement.anchoredMaxY(containerHeight: 466, bottom: 34)
+        let railAvailable = railMaxY - (utilityTop + utilityHeight + TabRailMetrics.utilityRailGap)
+        #expect(utilityTop == 16)
+        #expect(railAvailable >= railHeight)
+        let clockFloorAvailable = railMaxY - (
+            TabRailMetrics.systemClusterFloor + utilityHeight + TabRailMetrics.utilityRailGap
+        )
+        #expect(clockFloorAvailable < 90)
+        #expect(clockFloorAvailable < railHeight)
     }
 
     @Test func utilityBandLeavesRoomAboveTheBottomTabRail() {

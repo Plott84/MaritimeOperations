@@ -18,7 +18,7 @@ extension EnvironmentValues {
         set { self[FloatingTabBarHeightEnvironmentKey.self] = newValue }
     }
 
-    /// The right rail replaced the bottom bar, so scroll views and the export
+    /// The side rail replaced the bottom pill, so scroll views and the export
     /// footer do not reserve bottom-bar clearance.
     var floatingTabBarSuppressed: Bool {
         get { self[FloatingTabBarSuppressedKey.self] }
@@ -35,7 +35,11 @@ extension EnvironmentValues {
 /// Bottom padding reserved for the floating bar. Zero while the right rail is up,
 /// so content runs to the home-indicator inset.
 nonisolated enum TabBarClearance {
-    static func reserved(suppressed: Bool, measured: CGFloat, fallback: CGFloat) -> CGFloat {
+    /// Floor used only while `floatingTabBarHeight` is still 0.
+    /// 54 pt rail item + 6 pt vertical padding on each side + 6 pt bottom padding.
+    static let fallback: CGFloat = 54 + 12 + 6
+
+    static func reserved(suppressed: Bool, measured: CGFloat, fallback: CGFloat = fallback) -> CGFloat {
         if suppressed { return 0 }
         let height = measured > 0 ? measured : fallback
         return height.layoutDimension
@@ -43,7 +47,7 @@ nonisolated enum TabBarClearance {
 }
 
 extension View {
-    /// Shrinks this scroll view’s frame so it ends above the floating tab bar.
+    /// Shrinks this view’s frame so it ends above the floating tab bar.
     ///
     /// Rows are clipped at the bar instead of drawn under the glass. A root
     /// `safeAreaInset` does not reach scroll content inside a NavigationStack.
@@ -62,11 +66,6 @@ extension View {
 
 /// Shrinks the scroll view’s frame to end above the floating bar.
 private struct FloatingTabBarScrollMargin: ViewModifier {
-    /// Floor used only while `floatingTabBarHeight` is still 0.
-    /// 44 pt row + 6 pt vertical padding on each side + 6 pt bottom padding.
-    /// Not a device tab-bar height; the measured value replaces it.
-    static let minimumClearance: CGFloat = 44 + 12 + 6
-
     @Environment(\.floatingTabBarHeight) private var barHeight
     @Environment(\.floatingTabBarSuppressed) private var suppressed
     @Environment(\.toolsKeyboardClearanceActive) private var keyboardClearance
@@ -74,8 +73,7 @@ private struct FloatingTabBarScrollMargin: ViewModifier {
     private var clearance: CGFloat {
         TabBarClearance.reserved(
             suppressed: suppressed,
-            measured: barHeight,
-            fallback: Self.minimumClearance
+            measured: barHeight
         )
     }
 

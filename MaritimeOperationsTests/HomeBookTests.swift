@@ -127,10 +127,7 @@ struct HomeBookTests {
         #expect(copy.primary == "Start DP")
         #expect(copy.secondary == nil)
         #expect(copy.caption == "Start when the vessel goes on DP. Stop saves the session to Entries.")
-        #expect(copy.activityCaption == "Newest 5 records in the DP book.")
-        #expect(!copy.activityCaption.contains("Rig Moves"))
-        #expect(copy.activityChip == "5 latest · DP")
-        #expect(copy.emptyTitle == "No DP entries yet.")
+        #expect(!copy.caption.contains("Rig Moves"))
     }
 
     @Test func craneHomeDoesNotOfferTheDPTimer() {
@@ -140,10 +137,7 @@ struct HomeBookTests {
         #expect(copy.primary == "New lift")
         #expect(copy.secondary == "Open Crane log")
         #expect(copy.caption == "New lift opens the Crane entry form. Stop / Save lands in Entries · Crane.")
-        #expect(copy.activityCaption == "Newest 5 Crane entries. DP timer is not on this Home.")
-        #expect(copy.activityChip == "5 latest · Crane")
-        #expect(copy.emptyTitle == "No Crane entries yet.")
-        let blob = [copy.eyebrow, copy.primary, copy.secondary ?? "", copy.caption, copy.activityCaption].joined(separator: "\n")
+        let blob = [copy.eyebrow, copy.primary, copy.secondary ?? "", copy.caption].joined(separator: "\n")
         #expect(!blob.contains("DP TIMER"))
         #expect(!blob.contains("Start DP"))
         #expect(!blob.contains("Stop DP"))
@@ -157,8 +151,6 @@ struct HomeBookTests {
         #expect(ah.eyebrow == "ANCHOR HANDLING")
         #expect(ah.primary == "New rig move")
         #expect(ah.secondary == "Open Anchor handling log")
-        #expect(ah.activityChip == "5 latest · AH")
-        #expect(ah.emptyTitle == "No AH entries yet.")
         #expect(!ah.primary.contains("DP TIMER"))
         #expect(ah.secondary != "New Rig Move")
 
@@ -167,8 +159,6 @@ struct HomeBookTests {
         #expect(rov.eyebrow == "ROV")
         #expect(rov.primary == "New ROV entry")
         #expect(rov.secondary == "Open ROV log")
-        #expect(rov.activityChip == "5 latest · ROV")
-        #expect(rov.emptyTitle == "No ROV entries yet.")
     }
 
     /// HB-12: four tabs. Rig moves stay in Entries (AH), not a fifth tab.
@@ -179,10 +169,116 @@ struct HomeBookTests {
         #expect(!AppTab.allCases.contains { $0.title == "Rig Moves" || $0.rawValue == "rigMoves" })
     }
 
-    @Test func craneActivityIsCraneOnlyAndCapsAtFive() {
+    @Test func mixedActivityCopyUsesPixelStringsForEachWidth() {
+        #expect(HomeActivity.rowLimit(split: true) == 15)
+        #expect(HomeActivity.rowLimit(split: false) == 5)
+        #expect(HomeActivityCopy.chip(limit: HomeActivity.regularLimit) == "15 latest · All")
+        #expect(HomeActivityCopy.chip(limit: HomeActivity.compactLimit) == "5 latest · All")
+        #expect(HomeActivityCopy.caption(limit: HomeActivity.regularLimit) == "Newest 15 entries across all books.")
+        #expect(HomeActivityCopy.caption(limit: HomeActivity.compactLimit) == "Newest 5 entries across all books.")
+        #expect(HomeActivityCopy.emptyTitle == "No entries yet.")
+        #expect(HomeActivityCopy.chip(limit: 5) != "5 latest · DP")
+        #expect(HomeActivityCopy.caption(limit: 5) != "Newest 5 records in the DP book.")
+        #expect(HomeActivityCopy.emptyTitle != "No DP entries yet.")
+    }
+
+    @Test func mixedActivityCombinesAllBooksNewestFirst() {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let dp = DPEntry(
+            source: .manual,
+            date: t0.addingTimeInterval(4_000),
+            durationHours: 4,
+            vessel: "DP Ship",
+            vesselType: "PSV",
+            dpClassLevel: 2,
+            createdAt: t0.addingTimeInterval(4_000)
+        )
+        let crane = CraneEntry(
+            date: t0.addingTimeInterval(3_000),
+            vessel: "V5",
+            createdAt: t0.addingTimeInterval(3_000)
+        )
+        crane.craneName = "C5"
+        crane.hoursOperated = 5
+        let move = RigMove(
+            rigName: "Rig Z",
+            date: t0.addingTimeInterval(2_000),
+            createdAt: t0.addingTimeInterval(2_000),
+            vessel: "AH Ship"
+        )
+        let rov = ROVEntry(
+            date: t0.addingTimeInterval(1_000),
+            vessel: "ROV Ship",
+            createdAt: t0.addingTimeInterval(1_000)
+        )
+
+        let items = HomeActivity.latest(
+            dpEntries: [dp],
+            rigMoves: [move],
+            rovEntries: [rov],
+            craneEntries: [crane],
+            locale: locale,
+            timeZone: timeZone
+        )
+        #expect(items.map(\.book) == [.dp, .crane, .anchorHandling, .rov])
+        #expect(items.map(\.badgeText) == ["DP", "CR", "AH", "ROV"])
+        #expect(items[0].title == "DP session")
+        #expect(items[0].subtitle == "PSV · Class 2 · DP Ship")
+        #expect(items[1].title == "Crane entry")
+        #expect(items[1].subtitle == "V5 · C5")
+        #expect(items[1].trailing == "5 h")
+        #expect(items[2].badgeText == "AH")
+        #expect(items[3].title == "ROV entry")
+        #expect(dp.vessel == "DP Ship")
+        #expect(crane.liftWeightTonnes == nil)
+    }
+
+    @Test func mixedActivitySortsByDateThenCreatedAt() {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let olderDateNewerSave = DPEntry(
+            source: .manual,
+            date: t0,
+            durationHours: 2,
+            vessel: "Older date",
+            createdAt: t0.addingTimeInterval(9_000)
+        )
+        let newerDateOlderSave = CraneEntry(
+            date: t0.addingTimeInterval(3_600),
+            vessel: "Newer date",
+            createdAt: t0
+        )
+        let sameDateOlderSave = RigMove(
+            rigName: "Rig A",
+            date: t0.addingTimeInterval(7_200),
+            createdAt: t0.addingTimeInterval(10),
+            vessel: "AH older save"
+        )
+        let sameDateNewerSave = ROVEntry(
+            date: t0.addingTimeInterval(7_200),
+            vessel: "ROV newer save",
+            createdAt: t0.addingTimeInterval(20)
+        )
+
+        let items = HomeActivity.latest(
+            dpEntries: [olderDateNewerSave],
+            rigMoves: [sameDateOlderSave],
+            rovEntries: [sameDateNewerSave],
+            craneEntries: [newerDateOlderSave],
+            locale: locale,
+            timeZone: timeZone
+        )
+        #expect(items.map(\.id) == [
+            sameDateNewerSave.id.uuidString,
+            sameDateOlderSave.id.uuidString,
+            newerDateOlderSave.id.uuidString,
+            olderDateNewerSave.id.uuidString
+        ])
+    }
+
+    @Test func mixedActivityCapsAtFiveOnCompactAndFifteenOnRegular() {
         let t0 = Date(timeIntervalSince1970: 1_780_000_000)
         var cranes: [CraneEntry] = []
-        for index in 0..<6 {
+        for index in 0..<16 {
             let entry = CraneEntry(
                 date: t0.addingTimeInterval(Double(index) * 3_600),
                 vessel: "V\(index)",
@@ -194,70 +290,50 @@ struct HomeBookTests {
         }
         let dp = DPEntry(
             source: .manual,
-            date: t0.addingTimeInterval(100_000),
+            date: t0.addingTimeInterval(-3_600),
             durationHours: 4,
             vessel: "DP Ship",
-            vesselType: "PSV",
-            dpClassLevel: 2,
-            createdAt: t0.addingTimeInterval(100_000)
+            createdAt: t0.addingTimeInterval(-3_600)
         )
-        let move = RigMove(rigName: "Rig Z", date: t0.addingTimeInterval(100_000), vessel: "AH Ship")
-        let rov = ROVEntry(date: t0.addingTimeInterval(100_000), vessel: "ROV Ship")
 
-        let items = HomeActivity.latest(
-            book: .crane,
+        let compact = HomeActivity.latest(
             dpEntries: [dp],
-            rigMoves: [move],
-            rovEntries: [rov],
+            rigMoves: [],
+            rovEntries: [],
             craneEntries: cranes,
+            limit: HomeActivity.rowLimit(split: false),
             locale: locale,
             timeZone: timeZone
         )
-        #expect(items.count == 5)
-        #expect(items.allSatisfy { $0.book == .crane && $0.book.badge == "CR" })
-        #expect(items.map(\.id) == cranes.reversed().prefix(5).map(\.id.uuidString))
-        #expect(items.first?.title == "Crane entry")
-        #expect(items.first?.subtitle == "V5 · C5")
-        #expect(items.first?.trailing == "5 h")
-        #expect(items.allSatisfy { !$0.subtitle.contains("DP Ship") && !$0.title.contains("DP") })
-        #expect(cranes.count == 6, "Filtering must not delete crane entries")
+        #expect(compact.count == 5)
+        #expect(compact.map(\.id) == cranes.reversed().prefix(5).map(\.id.uuidString))
+        #expect(compact.allSatisfy { $0.book == .crane && $0.badgeText == "CR" })
+
+        let regular = HomeActivity.latest(
+            dpEntries: [dp],
+            rigMoves: [],
+            rovEntries: [],
+            craneEntries: cranes,
+            limit: HomeActivity.rowLimit(split: true),
+            locale: locale,
+            timeZone: timeZone
+        )
+        #expect(regular.count == 15)
+        #expect(regular.map(\.id) == cranes.reversed().prefix(15).map(\.id.uuidString))
+        #expect(!regular.contains { $0.book == .dp }, "The oldest DP row sits past the 15-row cap")
+        #expect(cranes.count == 16, "Capping must not delete crane entries")
         #expect(dp.vessel == "DP Ship")
+    }
 
-        let dpItems = HomeActivity.latest(
-            book: .dp,
-            dpEntries: [dp],
-            rigMoves: [move],
-            rovEntries: [rov],
-            craneEntries: cranes,
-            locale: locale,
-            timeZone: timeZone
-        )
-        #expect(dpItems.count == 1)
-        #expect(dpItems[0].book == .dp)
-        #expect(dpItems[0].title == "DP session")
-        #expect(dpItems[0].subtitle == "PSV · Class 2 · DP Ship")
-
-        let emptyCrane = HomeActivity.latest(
-            book: .crane,
-            dpEntries: [dp],
-            rigMoves: [move],
-            rovEntries: [rov],
+    @Test func mixedActivityIsEmptyWhenEveryBookIsEmpty() {
+        let items = HomeActivity.latest(
+            dpEntries: [],
+            rigMoves: [],
+            rovEntries: [],
             craneEntries: []
         )
-        #expect(emptyCrane.isEmpty)
-
-        let ahItems = HomeActivity.latest(
-            book: .ah,
-            dpEntries: [dp],
-            rigMoves: [move],
-            rovEntries: [rov],
-            craneEntries: cranes,
-            locale: locale,
-            timeZone: timeZone
-        )
-        #expect(ahItems.count == 1)
-        #expect(ahItems[0].book == .anchorHandling)
-        #expect(ahItems[0].badgeText == "AH")
+        #expect(items.isEmpty)
+        #expect(HomeActivityCopy.emptyTitle == "No entries yet.")
     }
 
     @Test func lastLiftOmitsEmptyWeightOrWire() {
@@ -397,8 +473,8 @@ struct HomeBookTests {
         #expect(HomeBooks(primary: .crane).makingSecondaryPrimary() == HomeBooks(primary: .crane))
     }
 
-    /// HB-13d: Latest Activity is the primary book only.
-    @Test func latestActivityStaysOnThePrimaryBook() {
+    /// Latest Activity mixes every book, including a secondary that is not the hero.
+    @Test func latestActivityMixesTheSecondaryBookWithThePrimary() {
         let t0 = Date(timeIntervalSince1970: 1_780_000_000)
         let dp = DPEntry(
             source: .manual,
@@ -409,12 +485,11 @@ struct HomeBookTests {
             dpClassLevel: 2,
             createdAt: t0
         )
-        let crane = CraneEntry(date: t0, vessel: "Vessel B", createdAt: t0)
+        let crane = CraneEntry(date: t0.addingTimeInterval(60), vessel: "Vessel B", createdAt: t0.addingTimeInterval(60))
         crane.liftWeightTonnes = 10
         crane.wireOutMetres = 85
         let books = HomeBooks(primary: .dp, secondary: .crane)
         let items = HomeActivity.latest(
-            book: books.primary,
             dpEntries: [dp],
             rigMoves: [],
             rovEntries: [],
@@ -422,11 +497,11 @@ struct HomeBookTests {
             locale: locale,
             timeZone: timeZone
         )
-        #expect(items.count == 1)
-        #expect(items.allSatisfy { $0.book == .dp })
-        #expect(items[0].title == "DP session")
-        #expect(!items.contains { $0.book == .crane })
-        #expect(books.primary.hero.activityChip == "5 latest · DP")
+        #expect(books.primary == .dp)
+        #expect(items.map(\.book) == [.crane, .dp])
+        #expect(items[0].badgeText == "CR")
+        #expect(items[1].title == "DP session")
+        #expect(HomeActivityCopy.chip(limit: HomeActivity.compactLimit) == "5 latest · All")
         #expect(crane.liftWeightTonnes == 10, "Reading activity must not delete the crane entry")
     }
 

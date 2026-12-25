@@ -55,7 +55,7 @@ final class DPStartPrefillTests: XCTestCase {
     }
 
     func testPrefillCopy() {
-        XCTAssertEqual(DPStartPrefill.title, "START DP · NEW WATCH")
+        XCTAssertEqual(DPStartPrefill.title, "NEXT WATCH")
         XCTAssertEqual(DPStartPrefill.fromLastEntry, "From your last entry")
         XCTAssertEqual(DPStartPrefill.noPreviousEntry, "No previous entry")
         XCTAssertEqual(DPStartPrefill.addVessel, "Add vessel")
