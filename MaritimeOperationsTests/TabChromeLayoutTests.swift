@@ -357,12 +357,53 @@ struct TabChromeLayoutTests {
         #expect(TabRailMetrics.systemClusterFloor == 190)
     }
 
-    /// Folded landscape has an empty top on the left strip. The 190 pt clock
+    /// Folded landscape has an empty top on the reserved strip. The 190 pt clock
     /// floor would leave the tab pill about 86 pt, which cuts off three tabs.
     @Test func leadingStripUtilitiesStartBelowTheTopInset() {
         #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: false) == 16)
         #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: true) == 190)
         #expect(TabUtilityPlacement.top(windowTop: 54, clearsSystemCluster: true) == 190)
+    }
+
+    @Test func clockFloorStaysOnlyWhenTheTrailingStripFitsTheTabPill() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let utilityHeight = TabUtilityPlacement.estimatedHeight(itemCount: 2)
+        #expect(
+            TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 678,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            !TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 466,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            !TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: false,
+                containerHeight: 466,
+                bottom: 34,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
+        #expect(
+            TabUtilityPlacement.clearsSystemCluster(
+                stripOnTrailing: true,
+                containerHeight: 669,
+                bottom: 20,
+                utilityHeight: utilityHeight,
+                railHeight: railHeight
+            )
+        )
     }
 
     @Test func foldedLandscapeRailFitsAllFourTabs() {

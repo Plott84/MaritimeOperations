@@ -30,14 +30,23 @@ struct TrailingStripChrome: View {
         )
     }
 
-    /// Trailing-strip portrait keeps the clock floor. A leading strip starts
-    /// 16 pt below the top inset, because that top corner is empty.
+    /// Keep the clock floor only when the trailing strip still has room for
+    /// the full tab pill. Folded landscape drops the floor on both sides.
     private var clearsSystemCluster: Bool {
-        snapshot.stripOnTrailing
+        TabUtilityPlacement.clearsSystemCluster(
+            stripOnTrailing: snapshot.stripOnTrailing,
+            containerHeight: snapshot.container.height,
+            bottom: snapshot.bottom,
+            utilityHeight: max(
+                utilityHeight,
+                TabUtilityPlacement.estimatedHeight(itemCount: utilityItems.count)
+            ),
+            railHeight: railHeight
+        )
     }
 
     /// Overlay-local y of the utility pill. Window y is `max(top + 16, 190)`
-    /// on the trailing strip, and `top + 16` on a leading strip.
+    /// when the trailing strip can keep the clock floor, otherwise `top + 16`.
     private var utilityTopGap: CGFloat {
         (
             TabUtilityPlacement.top(

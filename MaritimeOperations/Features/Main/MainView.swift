@@ -15,6 +15,8 @@ struct MainView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.tabChromeLayout) private var tabChromeLayout
     @Environment(\.tabUtilityActions) private var utilities
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.floatingTabBarSuppressed) private var tabBarSuppressed
     @Bindable var session: ActiveDPSessionStore
     var onOpenRigMoves: () -> Void
     var onOpenBook: (LogBook) -> Void = { _ in }
@@ -136,44 +138,68 @@ struct MainView: View {
 
     /// Regular width. Left is the primary hero (DP timer when DP is on Main).
     /// Right is Your books, the optional secondary compact card, then Latest Activity.
-    /// The split is height-bounded and ends above the bottom pill, so DP DAYS
-    /// stays fully visible on the open Duo in portrait.
+    /// DP DAYS stays pinned above the bottom pill so the full card is visible
+    /// before the left column is scrolled.
     private var regularColumns: some View {
-        GeometryReader { proxy in
-            HStack(alignment: .top, spacing: 0) {
-                columnScroll {
-                    welcomeCard
-                    primaryHeroBlock
+        HStack(alignment: .top, spacing: 0) {
+            regularPrimaryColumn
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+                .accessibilityHidden(true)
+            columnScroll {
+                HomeYourBooksCard(
+                    books: books,
+                    stats: logStats,
+                    onEdit: { showHomeBookPicker = true },
+                    onOpen: { onOpenBook($0.logBook) }
+                )
+                if books.secondary != nil {
+                    secondaryCard
                 }
-                .frame(width: regularColumnWidth(proxy.size.width), height: proxy.size.height)
-                Rectangle()
-                    .fill(AppTheme.cardBorder)
-                    .frame(width: 1, height: proxy.size.height)
-                    .accessibilityHidden(true)
-                columnScroll {
-                    HomeYourBooksCard(
-                        books: books,
-                        stats: logStats,
-                        onEdit: { showHomeBookPicker = true },
-                        onOpen: { onOpenBook($0.logBook) }
-                    )
-                    if books.secondary != nil {
-                        secondaryCard
-                    }
-                    activityCard
-                    homeDisclaimer
-                }
-                .frame(width: regularColumnWidth(proxy.size.width), height: proxy.size.height)
+                activityCard
+                homeDisclaimer
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
-        .scrollsAboveFloatingTabBar()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, regularBottomClearance)
     }
 
-    /// Two equal columns beside the 1 pt divider.
-    private func regularColumnWidth(_ total: CGFloat) -> CGFloat {
-        ((total - 1) / 2).layoutDimension
+    /// Left column. The timer and prefill scroll; DP DAYS stays above the pill.
+    private var regularPrimaryColumn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            columnScroll {
+                welcomeCard
+                regularPrimaryHero
+            }
+            if homeBook == .dp {
+                dpDaysCard
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// DP hero without the days card. Other books keep their own hero.
+    @ViewBuilder private var regularPrimaryHero: some View {
+        switch homeBook {
+        case .dp:
+            timerCard
+            if !session.isRunning {
+                startDPPrefillCard
+            }
+        case .crane, .ah, .rov:
+            primaryHeroBlock
+        }
+    }
+
+    private var regularBottomClearance: CGFloat {
+        TabBarClearance.reserved(
+            suppressed: tabBarSuppressed,
+            measured: tabBarHeight
+        )
     }
 
     /// Last row of the scroll, under the last card. One caption per size class.

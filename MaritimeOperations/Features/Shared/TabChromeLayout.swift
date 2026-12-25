@@ -315,4 +315,28 @@ nonisolated enum TabUtilityPlacement {
             + max(0, count - 1) * TabRailMetrics.itemSpacing
             + TabRailMetrics.paddingVertical * 2
     }
+
+    /// Keep the 190 pt clock floor only when the trailing strip can still show
+    /// the full tab pill below it. Folded landscape is too short on either
+    /// side, and that strip top is empty. A taller trailing strip, including
+    /// folded portrait and open Duo landscape, keeps the floor.
+    static func clearsSystemCluster(
+        stripOnTrailing: Bool,
+        containerHeight: CGFloat,
+        bottom: CGFloat,
+        utilityHeight: CGFloat,
+        railHeight: CGFloat
+    ) -> Bool {
+        guard stripOnTrailing else { return false }
+        let railMaxY = TabRailPlacement.anchoredMaxY(
+            containerHeight: containerHeight,
+            bottom: bottom
+        )
+        let available = railMaxY - (
+            TabRailMetrics.systemClusterFloor
+                + utilityHeight.layoutDimension
+                + TabRailMetrics.utilityRailGap
+        )
+        return available >= railHeight.layoutDimension
+    }
 }
