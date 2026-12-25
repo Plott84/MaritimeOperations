@@ -138,11 +138,14 @@ struct MainView: View {
 
     /// Regular width. Left is the primary hero (DP timer when DP is on Main).
     /// Right is Your books, the optional secondary compact card, then Latest Activity.
-    /// DP DAYS stays pinned above the bottom pill so the full card is visible
-    /// before the left column is scrolled.
+    /// DP DAYS stays in the left scroll, under the new-watch card. The split
+    /// ends above the bottom pill so that card is not drawn under the chrome.
     private var regularColumns: some View {
         HStack(alignment: .top, spacing: 0) {
-            regularPrimaryColumn
+            columnScroll {
+                welcomeCard
+                primaryHeroBlock
+            }
             Rectangle()
                 .fill(AppTheme.cardBorder)
                 .frame(width: 1)
@@ -164,35 +167,6 @@ struct MainView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, regularBottomClearance)
-    }
-
-    /// Left column. The timer and prefill scroll; DP DAYS stays above the pill.
-    private var regularPrimaryColumn: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            columnScroll {
-                welcomeCard
-                regularPrimaryHero
-            }
-            if homeBook == .dp {
-                dpDaysCard
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    /// DP hero without the days card. Other books keep their own hero.
-    @ViewBuilder private var regularPrimaryHero: some View {
-        switch homeBook {
-        case .dp:
-            timerCard
-            if !session.isRunning {
-                startDPPrefillCard
-            }
-        case .crane, .ah, .rov:
-            primaryHeroBlock
-        }
     }
 
     private var regularBottomClearance: CGFloat {
