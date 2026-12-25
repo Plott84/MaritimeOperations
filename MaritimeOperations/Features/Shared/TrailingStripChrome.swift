@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Trailing-strip overlay: utility pill under the system cluster, tab rail at the bottom.
+/// Reserved-strip overlay: utility pill under the system cluster, tab rail at the bottom.
 ///
-/// Horizontal: PR #40 placement. TabChrome aligns this to the trailing edge and
-/// ignores only the trailing safe area, then `(inset − 64) / 2` centres the pills
-/// in the window strip. Folded Duo is x 392–456, midX 424.
+/// Horizontal: TabChrome aligns this to the reserved edge, then
+/// `(inset − 64) / 2` centres the pills in the window strip. Folded portrait
+/// is x 392–456, midX 424. Folded landscape is x 10–74, midX 42.
 ///
 /// Vertical: window coordinates minus the hosting origin, so the utility pill
 /// starts below the system cluster and the tab rail stays bottom-anchored.
@@ -18,9 +18,9 @@ struct TrailingStripChrome: View {
     @State private var railHeight = TabUtilityPlacement.estimatedHeight(itemCount: AppTab.allCases.count)
     @State private var utilityHeight: CGFloat = 0
 
-    /// (trailing inset − rail width) / 2. On a 466 pt window with an 84 pt strip this is 10.
+    /// (reserved strip − rail width) / 2. On an 84 pt strip this is 10.
     private var stripMargin: CGFloat {
-        ((snapshot.trailing - TabRailMetrics.width) / 2).layoutDimension
+        ((snapshot.reservedStripWidth - TabRailMetrics.width) / 2).layoutDimension
     }
 
     private var utilityItems: [TabUtilityRail.Item] {
@@ -111,8 +111,8 @@ struct TrailingStripChrome: View {
                 .allowsHitTesting(false)
         }
         .frame(width: TabRailMetrics.width, height: max(overlayHeight, 1), alignment: .top)
-        .padding(.trailing, snapshot.trailingOnRight ? stripMargin : 0)
-        .padding(.leading, snapshot.trailingOnRight ? 0 : stripMargin)
+        .padding(.trailing, snapshot.stripOnRight ? stripMargin : 0)
+        .padding(.leading, snapshot.stripOnRight ? 0 : stripMargin)
         .opacity(showsChrome ? 1 : 0)
         .allowsHitTesting(showsChrome)
         .accessibilitySortPriority(0)

@@ -18,7 +18,7 @@ extension EnvironmentValues {
         set { self[FloatingTabBarHeightEnvironmentKey.self] = newValue }
     }
 
-    /// The right rail replaced the bottom bar, so scroll views and the export
+    /// The side rail replaced the bottom pill, so scroll views and the export
     /// footer do not reserve bottom-bar clearance.
     var floatingTabBarSuppressed: Bool {
         get { self[FloatingTabBarSuppressedKey.self] }
@@ -63,9 +63,9 @@ extension View {
 /// Shrinks the scroll view’s frame to end above the floating bar.
 private struct FloatingTabBarScrollMargin: ViewModifier {
     /// Floor used only while `floatingTabBarHeight` is still 0.
-    /// 44 pt row + 6 pt vertical padding on each side + 6 pt bottom padding.
+    /// 54 pt rail item + 6 pt vertical padding on each side + 6 pt bottom padding.
     /// Not a device tab-bar height; the measured value replaces it.
-    static let minimumClearance: CGFloat = 44 + 12 + 6
+    static let minimumClearance: CGFloat = 54 + 12 + 6
 
     @Environment(\.floatingTabBarHeight) private var barHeight
     @Environment(\.floatingTabBarSuppressed) private var suppressed

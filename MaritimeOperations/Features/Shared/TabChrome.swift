@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Bottom floating bar, or the right rail when the trailing strip is reserved.
-/// Folded and unfolded Duo both use the rail. One selection binding, so a fold
-/// keeps the selected tab.
+/// Bottom dark pill, or the side rail when a reserved strip is present.
+/// The rail sits on the reserved side: trailing in portrait, leading in
+/// folded landscape. One selection binding, so a fold keeps the selected tab.
 struct TabChrome<Content: View>: View {
     @Binding var selection: AppTab
     @ViewBuilder var content: () -> Content
@@ -13,7 +13,7 @@ struct TabChrome<Content: View>: View {
     @State private var tabBarHeight: CGFloat = 0
     @State private var utilities = TabUtilityActions()
     /// Chrome’s frame in window coordinates. Used to shift the rail from the
-    /// safe-area edge into the window trailing strip.
+    /// safe-area edge into the window reserved strip.
     @State private var hostFrame: CGRect = .zero
     /// Tools keyboard chrome. Opacity only — never writes `selection`.
     @State private var toolsKeyboardVisible = false
@@ -29,13 +29,13 @@ struct TabChrome<Content: View>: View {
     }
 
     private var railEdge: Alignment {
-        insets.trailingOnRight ? .topTrailing : .topLeading
+        insets.stripOnRight ? .topTrailing : .topLeading
     }
 
     var body: some View {
         // The NavigationStack stays in the normal safe area. Overlay trailing
-        // is the chrome edge, so the rail is shifted by the window-edge gap
-        // into the trailing strip.
+        // or leading is the chrome edge, so the rail is shifted by the
+        // window-edge gap into the reserved strip.
         chrome
             .environment(\.tabChromeLayout, layout)
             .environment(\.tabUtilityActions, utilities)
@@ -106,16 +106,16 @@ struct TabChrome<Content: View>: View {
         utilities.syncMainVisibility(layout: layout, selection: selection)
     }
 
-    /// Overlay trailing is the chrome trailing edge. On Duo that edge is the
-    /// safe area, `trailing` points short of the window. Shift by that gap so
-    /// folded Duo lands at midX 424 rather than 340.
+    /// Overlay edge is the chrome edge. On Duo that edge is the safe area,
+    /// the reserved strip short of the window. Shift by that gap so folded
+    /// portrait lands at midX 424 and folded landscape at midX 42.
     private var railWindowOffset: CGFloat {
         TabRailPlacement.windowEdgeOffset(
             containerWidth: insets.container.width,
             hostMinX: hostFrame.minX,
             hostMaxX: hostFrame.maxX,
-            trailing: insets.trailing,
-            trailingOnRight: insets.trailingOnRight
+            trailing: insets.reservedStripWidth,
+            trailingOnRight: insets.stripOnRight
         )
     }
 
@@ -133,10 +133,15 @@ struct TabChrome<Content: View>: View {
         selection == .tools && toolsKeyboardVisible && !toolsKeyboardSheet
     }
 
-    /// Safe column width: the window minus the trailing strip. Nil until the rail is up.
+    /// Safe column width: the window minus both side insets. Nil until the rail is up.
     private var railColumnWidth: CGFloat? {
         guard layout == .rail, insets.container.width > 0 else { return nil }
         return (insets.container.width - insets.leading - insets.trailing).layoutDimension
+    }
+
+    private var railOverlap: CGFloat {
+        guard layout == .rail else { return 0 }
+        return TabRailPlacement.contentOverlap(trailing: insets.reservedStripWidth)
     }
 
     private var column: some View {
@@ -151,12 +156,18 @@ struct TabChrome<Content: View>: View {
                     toolsKeyboardVisible = visible
                 }
             }
-            .padding(
-                .trailing,
-                layout == .rail ? TabRailPlacement.contentOverlap(trailing: insets.trailing) : 0
+            .padding(.leading, layout == .rail && !insets.stripOnRight ? railOverlap : 0)
+            .padding(.trailing, layout == .rail && insets.stripOnRight ? railOverlap : 0)
+            .frame(
+                maxWidth: railColumnWidth ?? .infinity,
+                maxHeight: .infinity,
+                alignment: layout == .rail && !insets.stripOnRight ? .topTrailing : .topLeading
             )
-            .frame(maxWidth: railColumnWidth ?? .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: layout == .rail && !insets.stripOnRight ? .trailing : .leading
+            )
     }
 
     #if DEBUG

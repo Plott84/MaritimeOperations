@@ -41,8 +41,8 @@ struct MainView: View {
         Binding(get: { books }, set: { store($0) })
     }
 
-    /// Duo rail owns Books and Settings. Standard iPhones keep the toolbar buttons.
-    /// Visibility is owned by TabChrome from the selected tab; this only publishes the actions.
+    /// The side rail owns Books and Settings. Bottom-pill layouts keep the
+    /// top-corner buttons. Visibility is owned by TabChrome from the selected tab.
     private func syncRailUtilities() {
         guard tabChromeLayout == .rail else {
             utilities.clearMain()
@@ -81,16 +81,14 @@ struct MainView: View {
         .systemGlassNavigation()
         .toolbar {
             if tabChromeLayout != .rail {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showDPDaysSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("mainSettings")
-                    HomeBookStarButton(books: books) { showHomeBookPicker = true }
+                ToolbarItem(placement: .topBarTrailing) {
+                    MainCornerUtilities(
+                        books: books,
+                        onBooks: { showHomeBookPicker = true },
+                        onSettings: { showDPDaysSettings = true }
+                    )
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .onAppear(perform: syncRailUtilities)

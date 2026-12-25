@@ -9,17 +9,18 @@ extension CGFloat {
 
 /// Which tab chrome the scene gets. Geometry only: never a device name.
 ///
-/// The rail is used whenever the system keeps a trailing strip
-/// (`trailing − leading ≥ 44`), on both compact folded Duo and regular
-/// unfolded Duo. Size class does not decide the chrome. A standard iPhone
-/// without that strip stays on the bottom bar.
+/// The rail is used whenever the system keeps a reserved side strip
+/// (`|trailing − leading| ≥ 44`), on the Duo outer screen and on the Duo
+/// inner screen in landscape. Size class does not decide the chrome. A
+/// standard iPhone, and the Duo inner screen in portrait, keep equal or
+/// near-equal side insets and stay on the bottom pill.
 nonisolated enum TabChromeLayout: Equatable {
     case bottomBar
     case rail
 
-    /// Trailing inset must lead the leading inset by at least this much.
-    /// A matching pair (both zero, or both the home-indicator side in landscape)
-    /// keeps the bottom bar.
+    /// One side inset must lead the other by at least this much.
+    /// A matching pair (both zero, or both the home-indicator side) keeps
+    /// the bottom pill. Folded landscape leads on the leading edge.
     static let minimumTrailingLead: CGFloat = 44
 
     static func resolve(
@@ -27,13 +28,24 @@ nonisolated enum TabChromeLayout: Equatable {
         leading: CGFloat,
         trailing: CGFloat
     ) -> TabChromeLayout {
-        guard trailing - leading >= minimumTrailingLead else { return .bottomBar }
+        guard abs(trailing - leading) >= minimumTrailingLead else { return .bottomBar }
         return .rail
+    }
+
+    /// Width of the reserved side strip. Zero when both sides match.
+    static func reservedStripWidth(leading: CGFloat, trailing: CGFloat) -> CGFloat {
+        max(leading.layoutDimension, trailing.layoutDimension)
+    }
+
+    /// True when the reserved strip is the trailing edge. Equal insets stay
+    /// trailing so a regular iPhone does not invent a leading rail.
+    static func reservedStripOnTrailing(leading: CGFloat, trailing: CGFloat) -> Bool {
+        trailing.layoutDimension >= leading.layoutDimension
     }
 }
 
 /// Window safe area and the hosting view’s origin, in window coordinates.
-/// The rail is placed from these numbers so it can sit in the trailing strip
+/// The rail is placed from these numbers so it can sit in the reserved strip
 /// while the column beside it keeps the system inset.
 nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
     var container: CGSize
@@ -46,6 +58,21 @@ nonisolated struct ChromeInsetSnapshot: Equatable, Sendable {
     var originY: CGFloat
     /// False when layout direction puts the trailing edge on the left.
     var trailingOnRight: Bool
+
+    /// Larger of the two side insets. The rail sits in this strip.
+    var reservedStripWidth: CGFloat {
+        TabChromeLayout.reservedStripWidth(leading: leading, trailing: trailing)
+    }
+
+    /// True when the reserved strip is the trailing edge of the layout.
+    var stripOnTrailing: Bool {
+        TabChromeLayout.reservedStripOnTrailing(leading: leading, trailing: trailing)
+    }
+
+    /// Physical right edge. Layout direction can put trailing on the left.
+    var stripOnRight: Bool {
+        trailingOnRight ? stripOnTrailing : !stripOnTrailing
+    }
     static let unknown = ChromeInsetSnapshot(
         container: .zero,
         top: 0,
@@ -77,7 +104,7 @@ nonisolated enum TabRailMetrics {
     static let fillOpacity: CGFloat = 0.9
     /// Soft fill behind the selected item. Ink stays `#EEF3F7`.
     static let selectedFillOpacity: CGFloat = 0.16
-    /// Dynamic Island, clock, and LTE occupy the top of the trailing strip.
+    /// Dynamic Island, clock, and LTE occupy the top of the reserved strip.
     static let systemClusterFloor: CGFloat = 190
     /// Gap between the utility pill and the tab rail.
     static let utilityRailGap: CGFloat = 12
@@ -171,7 +198,7 @@ nonisolated enum TabRailPlacement {
         )
     }
 
-    /// How far the 64 pt rail sticks out of a narrower trailing strip, on the
+    /// How far the 64 pt rail sticks out of a narrower reserved strip, on the
     /// content side. The column pads by this so the export footer never sits
     /// under the rail. A strip of 64 pt or wider overlaps nothing.
     static func contentOverlap(trailing: CGFloat) -> CGFloat {
@@ -179,7 +206,7 @@ nonisolated enum TabRailPlacement {
     }
 
     /// Bottom of the pill, 16 pt above the bottom inset.
-    /// Folded Duo stacks Back and + from the top of the trailing strip, so the
+    /// Folded Duo stacks Back and + from the top of the reserved strip, so the
     /// bottom of that strip stays free for the rail on every screen.
     static func anchoredMaxY(containerHeight: CGFloat, bottom: CGFloat) -> CGFloat {
         containerHeight - bottom - TabRailMetrics.verticalMargin
@@ -202,7 +229,7 @@ nonisolated enum TabRailPlacement {
             : trailing / 2
     }
 
-    /// Leading edge of the 64 pt pill centred in the window trailing strip.
+    /// Leading edge of the 64 pt pill centred in the window reserved strip.
     static func pillMinX(
         containerWidth: CGFloat,
         trailing: CGFloat,
@@ -247,7 +274,7 @@ nonisolated enum TabRailPlacement {
     }
 }
 
-/// Upper utility pill sits below the system cluster in the trailing strip.
+/// Upper utility pill sits below the system cluster in the reserved strip.
 nonisolated enum TabUtilityPlacement {
     /// First y the utility pill may occupy. Never above the window top inset.
     static func top(windowTop: CGFloat) -> CGFloat {

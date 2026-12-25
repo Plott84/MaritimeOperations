@@ -1,21 +1,49 @@
 import SwiftUI
 
-struct HomeBookStarButton: View {
+/// Top-corner Books and Settings on layouts that keep the bottom pill.
+/// Same dark treatment, icons, and labels as the liked side menu.
+struct MainCornerUtilities: View {
     let books: HomeBooks
-    var action: () -> Void
+    var onBooks: () -> Void
+    var onSettings: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "star.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(AppTheme.onTeal)
-                .frame(minWidth: 44, minHeight: 44)
-                .background(AppTheme.teal, in: Circle())
+        HStack(spacing: TabRailMetrics.itemSpacing) {
+            Button(action: onBooks) {
+                RailItemLabel(
+                    title: "Books",
+                    systemImage: "star.fill",
+                    selected: false,
+                    expands: false
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(books.voiceLabel)
+            .accessibilityHint(HomeBook.changeHint)
+            .accessibilityIdentifier("homeBookStar")
+            .accessibilityShowsLargeContentViewer {
+                Label("Books", systemImage: "star.fill")
+            }
+
+            Button(action: onSettings) {
+                RailItemLabel(
+                    title: "Settings",
+                    systemImage: "gearshape",
+                    selected: false,
+                    expands: false
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("mainSettings")
+            .accessibilityShowsLargeContentViewer {
+                Label("Settings", systemImage: "gearshape")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(books.voiceLabel)
-        .accessibilityHint(HomeBook.changeHint)
-        .accessibilityIdentifier("homeBookStar")
+        .padding(.horizontal, TabRailMetrics.paddingHorizontal)
+        .padding(.vertical, TabRailMetrics.paddingVertical)
+        .background { RailPillBackground(capsule: true) }
+        .accessibilityElement(children: .contain)
     }
 }
 
