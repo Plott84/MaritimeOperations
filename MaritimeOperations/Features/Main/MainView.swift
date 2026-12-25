@@ -138,35 +138,41 @@ struct MainView: View {
 
     /// Regular width. Left is the primary hero (DP timer when DP is on Main).
     /// Right is Your books, the optional secondary compact card, then Latest Activity.
-    /// DP DAYS stays in the left scroll, under the new-watch card. The split
-    /// ends above the bottom pill so that card is not drawn under the chrome.
+    /// DP DAYS stays in the left scroll, under the new-watch card. Each column
+    /// scroll is clipped above the bottom pill, so the days heading is not drawn
+    /// under the chrome and the full card can rest above it after scrolling.
     private var regularColumns: some View {
-        HStack(alignment: .top, spacing: 0) {
-            columnScroll {
-                welcomeCard
-                primaryHeroBlock
-            }
-            Rectangle()
-                .fill(AppTheme.cardBorder)
-                .frame(width: 1)
-                .frame(maxHeight: .infinity)
-                .accessibilityHidden(true)
-            columnScroll {
-                HomeYourBooksCard(
-                    books: books,
-                    stats: logStats,
-                    onEdit: { showHomeBookPicker = true },
-                    onOpen: { onOpenBook($0.logBook) }
-                )
-                if books.secondary != nil {
-                    secondaryCard
+        GeometryReader { proxy in
+            let columnHeight = (proxy.size.height - regularBottomClearance).layoutDimension
+            HStack(alignment: .top, spacing: 0) {
+                columnScroll {
+                    welcomeCard
+                    primaryHeroBlock
                 }
-                activityCard
-                homeDisclaimer
+                .frame(height: columnHeight)
+                .clipped()
+                Rectangle()
+                    .fill(AppTheme.cardBorder)
+                    .frame(width: 1, height: columnHeight)
+                    .accessibilityHidden(true)
+                columnScroll {
+                    HomeYourBooksCard(
+                        books: books,
+                        stats: logStats,
+                        onEdit: { showHomeBookPicker = true },
+                        onOpen: { onOpenBook($0.logBook) }
+                    )
+                    if books.secondary != nil {
+                        secondaryCard
+                    }
+                    activityCard
+                    homeDisclaimer
+                }
+                .frame(height: columnHeight)
+                .clipped()
             }
+            .frame(width: proxy.size.width, height: columnHeight, alignment: .top)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.bottom, regularBottomClearance)
     }
 
     private var regularBottomClearance: CGFloat {
