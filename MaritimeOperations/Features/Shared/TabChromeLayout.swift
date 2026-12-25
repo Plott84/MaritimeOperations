@@ -104,7 +104,8 @@ nonisolated enum TabRailMetrics {
     static let fillOpacity: CGFloat = 0.9
     /// Soft fill behind the selected item. Ink stays `#EEF3F7`.
     static let selectedFillOpacity: CGFloat = 0.16
-    /// Dynamic Island, clock, and LTE occupy the top of the reserved strip.
+    /// Dynamic Island, clock, and LTE occupy the top of the trailing reserved strip.
+    /// Folded landscape puts the strip on the leading edge, where that cluster is absent.
     static let systemClusterFloor: CGFloat = 190
     /// Gap between the utility pill and the tab rail.
     static let utilityRailGap: CGFloat = 12
@@ -277,8 +278,13 @@ nonisolated enum TabRailPlacement {
 /// Upper utility pill sits below the system cluster in the reserved strip.
 nonisolated enum TabUtilityPlacement {
     /// First y the utility pill may occupy. Never above the window top inset.
-    static func top(windowTop: CGFloat) -> CGFloat {
-        max(windowTop.layoutDimension + TabRailMetrics.verticalMargin, TabRailMetrics.systemClusterFloor)
+    /// `clearsSystemCluster` stays true on the trailing strip, where the clock
+    /// sits at the top. A leading strip, as on folded landscape, starts 16 pt
+    /// below the top inset so the tab pill still fits.
+    static func top(windowTop: CGFloat, clearsSystemCluster: Bool = true) -> CGFloat {
+        let belowInset = windowTop.layoutDimension + TabRailMetrics.verticalMargin
+        guard clearsSystemCluster else { return belowInset }
+        return max(belowInset, TabRailMetrics.systemClusterFloor)
     }
 
     /// Height left for the utility pill above a bottom-anchored tab rail.
@@ -286,14 +292,19 @@ nonisolated enum TabUtilityPlacement {
         containerHeight: CGFloat,
         windowTop: CGFloat,
         bottom: CGFloat,
-        railHeight: CGFloat
+        railHeight: CGFloat,
+        clearsSystemCluster: Bool = true
     ) -> CGFloat {
         let railTop = TabRailPlacement.anchoredTop(
             containerHeight: containerHeight,
             bottom: bottom,
             railHeight: railHeight
         )
-        return (railTop - TabRailMetrics.utilityRailGap - top(windowTop: windowTop)).layoutDimension
+        return (
+            railTop
+                - TabRailMetrics.utilityRailGap
+                - top(windowTop: windowTop, clearsSystemCluster: clearsSystemCluster)
+        ).layoutDimension
     }
 
     /// Ideal utility pill height for `itemCount` rail items.

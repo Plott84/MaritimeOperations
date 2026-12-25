@@ -357,6 +357,29 @@ struct TabChromeLayoutTests {
         #expect(TabRailMetrics.systemClusterFloor == 190)
     }
 
+    /// Folded landscape has an empty top on the left strip. The 190 pt clock
+    /// floor would leave the tab pill about 86 pt, which cuts off three tabs.
+    @Test func leadingStripUtilitiesStartBelowTheTopInset() {
+        #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: false) == 16)
+        #expect(TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: true) == 190)
+        #expect(TabUtilityPlacement.top(windowTop: 54, clearsSystemCluster: true) == 190)
+    }
+
+    @Test func foldedLandscapeRailFitsAllFourTabs() {
+        let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
+        let utilityHeight = TabUtilityPlacement.estimatedHeight(itemCount: 2)
+        let utilityTop = TabUtilityPlacement.top(windowTop: 0, clearsSystemCluster: false)
+        let railMaxY = TabRailPlacement.anchoredMaxY(containerHeight: 466, bottom: 34)
+        let railAvailable = railMaxY - (utilityTop + utilityHeight + TabRailMetrics.utilityRailGap)
+        #expect(utilityTop == 16)
+        #expect(railAvailable >= railHeight)
+        let clockFloorAvailable = railMaxY - (
+            TabRailMetrics.systemClusterFloor + utilityHeight + TabRailMetrics.utilityRailGap
+        )
+        #expect(clockFloorAvailable < 90)
+        #expect(clockFloorAvailable < railHeight)
+    }
+
     @Test func utilityBandLeavesRoomAboveTheBottomTabRail() {
         let railHeight = TabUtilityPlacement.estimatedHeight(itemCount: 4)
         let available = TabUtilityPlacement.availableHeight(

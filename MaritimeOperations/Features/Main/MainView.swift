@@ -136,32 +136,44 @@ struct MainView: View {
 
     /// Regular width. Left is the primary hero (DP timer when DP is on Main).
     /// Right is Your books, the optional secondary compact card, then Latest Activity.
+    /// The split is height-bounded and ends above the bottom pill, so DP DAYS
+    /// stays fully visible on the open Duo in portrait.
     private var regularColumns: some View {
-        HStack(alignment: .top, spacing: 0) {
-            columnScroll {
-                welcomeCard
-                primaryHeroBlock
-            }
-            Rectangle()
-                .fill(AppTheme.cardBorder)
-                .frame(width: 1)
-                .frame(maxHeight: .infinity)
-                .accessibilityHidden(true)
-            columnScroll {
-                HomeYourBooksCard(
-                    books: books,
-                    stats: logStats,
-                    onEdit: { showHomeBookPicker = true },
-                    onOpen: { onOpenBook($0.logBook) }
-                )
-                if books.secondary != nil {
-                    secondaryCard
+        GeometryReader { proxy in
+            HStack(alignment: .top, spacing: 0) {
+                columnScroll {
+                    welcomeCard
+                    primaryHeroBlock
                 }
-                activityCard
-                homeDisclaimer
+                .frame(width: regularColumnWidth(proxy.size.width), height: proxy.size.height)
+                Rectangle()
+                    .fill(AppTheme.cardBorder)
+                    .frame(width: 1, height: proxy.size.height)
+                    .accessibilityHidden(true)
+                columnScroll {
+                    HomeYourBooksCard(
+                        books: books,
+                        stats: logStats,
+                        onEdit: { showHomeBookPicker = true },
+                        onOpen: { onOpenBook($0.logBook) }
+                    )
+                    if books.secondary != nil {
+                        secondaryCard
+                    }
+                    activityCard
+                    homeDisclaimer
+                }
+                .frame(width: regularColumnWidth(proxy.size.width), height: proxy.size.height)
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
+        .scrollsAboveFloatingTabBar()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Two equal columns beside the 1 pt divider.
+    private func regularColumnWidth(_ total: CGFloat) -> CGFloat {
+        ((total - 1) / 2).layoutDimension
     }
 
     /// Last row of the scroll, under the last card. One caption per size class.
@@ -185,7 +197,6 @@ struct MainView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollsAboveFloatingTabBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

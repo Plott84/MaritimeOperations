@@ -30,9 +30,21 @@ struct TrailingStripChrome: View {
         )
     }
 
-    /// Overlay-local y of the utility pill. Window y is `max(top + 16, 190)`.
+    /// Trailing-strip portrait keeps the clock floor. A leading strip starts
+    /// 16 pt below the top inset, because that top corner is empty.
+    private var clearsSystemCluster: Bool {
+        snapshot.stripOnTrailing
+    }
+
+    /// Overlay-local y of the utility pill. Window y is `max(top + 16, 190)`
+    /// on the trailing strip, and `top + 16` on a leading strip.
     private var utilityTopGap: CGFloat {
-        (TabUtilityPlacement.top(windowTop: snapshot.top) - snapshot.originY).layoutDimension
+        (
+            TabUtilityPlacement.top(
+                windowTop: snapshot.top,
+                clearsSystemCluster: clearsSystemCluster
+            ) - snapshot.originY
+        ).layoutDimension
     }
 
     private var overlayHeight: CGFloat {
@@ -44,14 +56,18 @@ struct TrailingStripChrome: View {
             containerHeight: snapshot.container.height,
             windowTop: snapshot.top,
             bottom: snapshot.bottom,
-            railHeight: railHeight
+            railHeight: railHeight,
+            clearsSystemCluster: clearsSystemCluster
         )
     }
 
     private var railAvailable: CGFloat {
         let floor = utilityItems.isEmpty
             ? snapshot.top.layoutDimension
-            : TabUtilityPlacement.top(windowTop: snapshot.top) + max(utilityHeight, 1) + TabRailMetrics.utilityRailGap
+            : TabUtilityPlacement.top(
+                windowTop: snapshot.top,
+                clearsSystemCluster: clearsSystemCluster
+            ) + max(utilityHeight, 1) + TabRailMetrics.utilityRailGap
         return (
             TabRailPlacement.anchoredMaxY(
                 containerHeight: snapshot.container.height,

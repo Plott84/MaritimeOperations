@@ -43,7 +43,7 @@ nonisolated enum TabBarClearance {
 }
 
 extension View {
-    /// Shrinks this scroll view’s frame so it ends above the floating tab bar.
+    /// Shrinks this view’s frame so it ends above the floating tab bar.
     ///
     /// Rows are clipped at the bar instead of drawn under the glass. A root
     /// `safeAreaInset` does not reach scroll content inside a NavigationStack.
