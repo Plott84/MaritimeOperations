@@ -689,10 +689,7 @@ struct HomeQuickStartCard: View {
 struct HomeActivityCard: View {
     let book: HomeBook
     let items: [HomeActivityItem]
-    var primaryTitle: String
-    var primarySymbol: String
     var onOpen: (HomeActivityItem) -> Void
-    var onEmptyPrimary: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -711,14 +708,6 @@ struct HomeActivityCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("homeActivityEmpty")
-                    HomeCTAButton(
-                        title: primaryTitle,
-                        systemImage: primarySymbol,
-                        kind: .primary,
-                        identifier: "homeEmptyCTA",
-                        spokenTitle: "\(copy.emptyTitle), \(primaryTitle)",
-                        action: onEmptyPrimary
-                    )
                 } else {
                     VStack(spacing: 0) {
                         ForEach(items) { item in

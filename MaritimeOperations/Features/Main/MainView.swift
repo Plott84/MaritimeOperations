@@ -121,7 +121,7 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 16) {
                 welcomeCard
                 HomeBookChip(books: books) { showHomeBookPicker = true }
-                primaryHeroBlock
+                primaryHeroBlock(includeDays: true)
                 if books.secondary != nil {
                     secondaryCard
                 }
@@ -136,18 +136,16 @@ struct MainView: View {
         .scrollEdgeEffectStyle(.hard, for: .top)
     }
 
-    /// Regular width. Left is the primary hero (DP timer when DP is on Main).
-    /// Right is Your books, the optional secondary compact card, then Latest Activity.
-    /// DP DAYS stays in the left scroll, under the new-watch card. Each column
-    /// scroll is clipped above the bottom pill, so the days heading is not drawn
-    /// under the chrome and the full card can rest above it after scrolling.
+    /// Regular width. Left is the watch: DP timer and Next watch.
+    /// Right is the book: Your books, DP DAYS, the optional secondary card,
+    /// then Latest Activity. Each column scroll is clipped above the bottom pill.
     private var regularColumns: some View {
         GeometryReader { proxy in
             let columnHeight = (proxy.size.height - regularBottomClearance).layoutDimension
             HStack(alignment: .top, spacing: 0) {
                 columnScroll {
                     welcomeCard
-                    primaryHeroBlock
+                    primaryHeroBlock(includeDays: false)
                 }
                 .frame(height: columnHeight)
                 .clipped()
@@ -162,6 +160,9 @@ struct MainView: View {
                         onEdit: { showHomeBookPicker = true },
                         onOpen: { onOpenBook($0.logBook) }
                     )
+                    if homeBook == .dp {
+                        dpDaysCard
+                    }
                     if books.secondary != nil {
                         secondaryCard
                     }
@@ -214,15 +215,18 @@ struct MainView: View {
         }
     }
 
-    /// Primary hero. DP keeps the timer, idle prefill, and DP days. No second action on that hero.
-    @ViewBuilder private var primaryHeroBlock: some View {
+    /// Primary hero. DP keeps the timer and the idle next-watch card.
+    /// DP DAYS stays with the hero on one column, and moves to the book column when split.
+    @ViewBuilder private func primaryHeroBlock(includeDays: Bool) -> some View {
         switch homeBook {
         case .dp:
             timerCard
             if !session.isRunning {
                 startDPPrefillCard
             }
-            dpDaysCard
+            if includeDays {
+                dpDaysCard
+            }
         case .crane:
             craneHero
         case .ah:
@@ -236,10 +240,7 @@ struct MainView: View {
         HomeActivityCard(
             book: homeBook,
             items: activityItems,
-            primaryTitle: primaryTitle,
-            primarySymbol: primarySymbol,
-            onOpen: openActivity,
-            onEmptyPrimary: performPrimary
+            onOpen: openActivity
         )
     }
 
@@ -464,20 +465,6 @@ struct MainView: View {
         vesselDraft = prefill.vessel
         classDraft = prefill.dpClassLevel
         didEditPrefill = true
-    }
-
-    private var primaryTitle: String {
-        if homeBook == .dp, session.isRunning { return "Stop DP" }
-        return homeBook.hero.primary
-    }
-
-    private var primarySymbol: String {
-        if homeBook == .dp, session.isRunning { return "stop.fill" }
-        return homeBook.primarySymbol
-    }
-
-    private func performPrimary() {
-        perform(homeBook)
     }
 
     private func openActivity(_ item: HomeActivityItem) {
