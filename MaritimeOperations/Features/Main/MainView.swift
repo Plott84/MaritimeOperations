@@ -125,7 +125,7 @@ struct MainView: View {
                 if books.secondary != nil {
                     secondaryCard
                 }
-                activityCard
+                activityCard(limit: HomeActivity.rowLimit(split: false))
                 homeDisclaimer
             }
             .padding(.horizontal, 16)
@@ -166,7 +166,7 @@ struct MainView: View {
                     if books.secondary != nil {
                         secondaryCard
                     }
-                    activityCard
+                    activityCard(limit: HomeActivity.rowLimit(split: true))
                     homeDisclaimer
                 }
                 .frame(height: columnHeight)
@@ -236,10 +236,10 @@ struct MainView: View {
         }
     }
 
-    private var activityCard: some View {
+    private func activityCard(limit: Int) -> some View {
         HomeActivityCard(
-            book: homeBook,
-            items: activityItems,
+            items: activityItems(limit: limit),
+            limit: limit,
             onOpen: openActivity
         )
     }
@@ -254,13 +254,13 @@ struct MainView: View {
         )
     }
 
-    private var activityItems: [HomeActivityItem] {
+    private func activityItems(limit: Int) -> [HomeActivityItem] {
         HomeActivity.latest(
-            book: homeBook,
             dpEntries: entries,
             rigMoves: rigMoves,
             rovEntries: rovEntries,
-            craneEntries: craneEntries
+            craneEntries: craneEntries,
+            limit: limit
         )
     }
 

@@ -687,22 +687,21 @@ struct HomeQuickStartCard: View {
 }
 
 struct HomeActivityCard: View {
-    let book: HomeBook
     let items: [HomeActivityItem]
+    var limit: Int
     var onOpen: (HomeActivityItem) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let copy = book.hero
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
-                header(copy)
-                Text(copy.activityCaption)
+                header
+                Text(HomeActivityCopy.caption(limit: limit))
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if items.isEmpty {
-                    Text(copy.emptyTitle)
+                    Text(HomeActivityCopy.emptyTitle)
                         .font(.subheadline)
                         .foregroundStyle(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -729,7 +728,7 @@ struct HomeActivityCard: View {
         .accessibilityIdentifier("homeActivity")
     }
 
-    private func header(_ copy: HomeHeroCopy) -> some View {
+    private var header: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 8) {
             Label {
@@ -750,7 +749,7 @@ struct HomeActivityCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !stacked { Spacer(minLength: 8) }
-                Text(copy.activityChip)
+                Text(HomeActivityCopy.chip(limit: limit))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
