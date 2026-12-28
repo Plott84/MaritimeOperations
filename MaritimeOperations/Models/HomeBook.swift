@@ -4,7 +4,7 @@ import Foundation
 // `homeBook` and optional `homeBookSecondary` — dp, ah, crane, rov.
 // `ah` is not LogBook.anchorHandling. Do not rename them.
 // The old multi-star key `log.starredBooks` is not read. Changing these values never
-// deletes entries. Primary owns the hero and Latest Activity. Secondary is a compact card.
+// deletes entries. Primary owns the hero. Latest Activity mixes every book. Secondary is a compact card.
 
 enum HomeBook: String, CaseIterable, Identifiable {
     case dp
@@ -38,7 +38,7 @@ enum HomeBook: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Short name on the chip, picker, and activity count.
+    /// Short name on the chip and picker.
     var chipTitle: String {
         switch self {
         case .dp: return "DP"
@@ -86,9 +86,6 @@ enum HomeBook: String, CaseIterable, Identifiable {
                 primary: "Start DP",
                 secondary: nil,
                 caption: "Start when the vessel goes on DP. Stop saves the session to Entries.",
-                activityCaption: "Newest 5 records in the DP book.",
-                activityChip: "5 latest · DP",
-                emptyTitle: "No DP entries yet.",
                 showsDPTimer: true
             )
         case .ah:
@@ -97,9 +94,6 @@ enum HomeBook: String, CaseIterable, Identifiable {
                 primary: "New rig move",
                 secondary: "Open Anchor handling log",
                 caption: "New rig move opens the Anchor handling form.",
-                activityCaption: "Newest 5 Anchor handling entries. DP timer is not on this Home.",
-                activityChip: "5 latest · AH",
-                emptyTitle: "No AH entries yet.",
                 showsDPTimer: false
             )
         case .crane:
@@ -108,9 +102,6 @@ enum HomeBook: String, CaseIterable, Identifiable {
                 primary: "New lift",
                 secondary: "Open Crane log",
                 caption: "New lift opens the Crane entry form. Stop / Save lands in Entries · Crane.",
-                activityCaption: "Newest 5 Crane entries. DP timer is not on this Home.",
-                activityChip: "5 latest · Crane",
-                emptyTitle: "No Crane entries yet.",
                 showsDPTimer: false
             )
         case .rov:
@@ -119,9 +110,6 @@ enum HomeBook: String, CaseIterable, Identifiable {
                 primary: "New ROV entry",
                 secondary: "Open ROV log",
                 caption: "New ROV entry opens the ROV form. Save lands in Entries · ROV.",
-                activityCaption: "Newest 5 ROV entries. DP timer is not on this Home.",
-                activityChip: "5 latest · ROV",
-                emptyTitle: "No ROV entries yet.",
                 showsDPTimer: false
             )
         }
@@ -332,11 +320,22 @@ struct HomeHeroCopy: Equatable {
     /// Nil when the hero has no secondary CTA. DP idle is Start DP only.
     var secondary: String?
     var caption: String
-    var activityCaption: String
-    var activityChip: String
-    var emptyTitle: String
     /// False on Crane, AH, and ROV. Those homes must not render the DP timer.
     var showsDPTimer: Bool
+}
+
+/// Latest Activity copy. Home strings stay English literals, same as the rest of Main.
+/// `Localizable.xcstrings` only covers import errors.
+enum HomeActivityCopy {
+    static func chip(limit: Int) -> String {
+        "\(limit) latest · All"
+    }
+
+    static func caption(limit: Int) -> String {
+        "Newest \(limit) entries across all books."
+    }
+
+    static let emptyTitle = "No entries yet."
 }
 
 enum HomeBookFormat {
@@ -459,39 +458,36 @@ struct HomeActivityItem: Equatable, Identifiable {
 }
 
 enum HomeActivity {
-    static let limit = 5
+    static let compactLimit = 5
+    static let regularLimit = 15
 
+    /// Compact width (regular iPhone, folded Duo) shows 5. Regular split width shows 15.
+    static func rowLimit(split: Bool) -> Int {
+        split ? regularLimit : compactLimit
+    }
+
+    /// Mixes DP, Anchor handling, ROV, and Crane. Newest `date`, then newest `createdAt`.
     static func latest(
-        book: HomeBook,
         dpEntries: [DPEntry],
         rigMoves: [RigMove],
         rovEntries: [ROVEntry],
         craneEntries: [CraneEntry],
+        limit: Int = compactLimit,
         locale: Locale = .current,
         timeZone: TimeZone = .current
     ) -> [HomeActivityItem] {
-        switch book {
-        case .dp:
-            return dpEntries
-                .sorted { $0.createdAt > $1.createdAt }
-                .prefix(limit)
-                .map { dpItem($0) }
-        case .ah:
-            return rigMoves
-                .sorted(by: newerMove)
-                .prefix(limit)
-                .map { moveItem($0, locale: locale, timeZone: timeZone) }
-        case .rov:
-            return rovEntries
-                .sorted(by: newerROV)
-                .prefix(limit)
-                .map { rovItem($0, locale: locale, timeZone: timeZone) }
-        case .crane:
-            return craneEntries
-                .sorted(by: newerCrane)
-                .prefix(limit)
-                .map { craneItem($0, locale: locale, timeZone: timeZone) }
-        }
+        var ranked: [(date: Date, createdAt: Date, item: HomeActivityItem)] = []
+        ranked.append(contentsOf: dpEntries.map { ($0.date, $0.createdAt, dpItem($0)) })
+        ranked.append(contentsOf: rigMoves.map { ($0.date, $0.createdAt, moveItem($0, locale: locale, timeZone: timeZone)) })
+        ranked.append(contentsOf: rovEntries.map { ($0.date, $0.createdAt, rovItem($0, locale: locale, timeZone: timeZone)) })
+        ranked.append(contentsOf: craneEntries.map { ($0.date, $0.createdAt, craneItem($0, locale: locale, timeZone: timeZone)) })
+        return ranked
+            .sorted { lhs, rhs in
+                if lhs.date != rhs.date { return lhs.date > rhs.date }
+                return lhs.createdAt > rhs.createdAt
+            }
+            .prefix(limit)
+            .map(\.item)
     }
 
     static func newestCrane(_ entries: [CraneEntry]) -> CraneEntry? {
@@ -510,21 +506,6 @@ enum HomeActivity {
     private static func older(_ date: Date, _ createdAt: Date, than otherDate: Date, _ otherCreated: Date) -> Bool {
         if date != otherDate { return date < otherDate }
         return createdAt < otherCreated
-    }
-
-    private static func newerCrane(_ lhs: CraneEntry, _ rhs: CraneEntry) -> Bool {
-        if lhs.date != rhs.date { return lhs.date > rhs.date }
-        return lhs.createdAt > rhs.createdAt
-    }
-
-    private static func newerMove(_ lhs: RigMove, _ rhs: RigMove) -> Bool {
-        if lhs.date != rhs.date { return lhs.date > rhs.date }
-        return lhs.createdAt > rhs.createdAt
-    }
-
-    private static func newerROV(_ lhs: ROVEntry, _ rhs: ROVEntry) -> Bool {
-        if lhs.date != rhs.date { return lhs.date > rhs.date }
-        return lhs.createdAt > rhs.createdAt
     }
 
     private static func dpItem(_ entry: DPEntry) -> HomeActivityItem {

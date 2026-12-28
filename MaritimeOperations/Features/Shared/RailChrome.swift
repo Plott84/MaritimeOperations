@@ -1,18 +1,28 @@
 import SwiftUI
 import UIKit
 
-/// Shared pill chrome for the tab rail and the utility rail.
+/// Shared pill chrome for the tab rail, the utility rail, and the bottom pill.
 struct RailPillBackground: View {
+    var capsule: Bool = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let opacity = reduceTransparency ? 1 : TabRailMetrics.fillOpacity
-        RoundedRectangle(cornerRadius: TabRailMetrics.cornerRadius, style: .continuous)
-            .fill(AppTheme.card.opacity(opacity))
-            .overlay {
-                RoundedRectangle(cornerRadius: TabRailMetrics.cornerRadius, style: .continuous)
-                    .strokeBorder(AppTheme.cardBorder, lineWidth: 1)
-            }
+        if capsule {
+            Capsule()
+                .fill(AppTheme.card.opacity(opacity))
+                .overlay {
+                    Capsule()
+                        .strokeBorder(AppTheme.cardBorder, lineWidth: 1)
+                }
+        } else {
+            RoundedRectangle(cornerRadius: TabRailMetrics.cornerRadius, style: .continuous)
+                .fill(AppTheme.card.opacity(opacity))
+                .overlay {
+                    RoundedRectangle(cornerRadius: TabRailMetrics.cornerRadius, style: .continuous)
+                        .strokeBorder(AppTheme.cardBorder, lineWidth: 1)
+                }
+        }
     }
 }
 
@@ -21,11 +31,21 @@ struct RailItemLabel: View {
     var title: String
     var systemImage: String
     var selected: Bool
+    /// Bottom tabs share the pill width. Corner utilities hug their labels.
+    var expands: Bool = true
 
     var body: some View {
         VStack(spacing: TabRailMetrics.iconLabelSpacing) {
             Image(systemName: systemImage)
                 .font(.system(size: TabRailMetrics.iconFontSize, weight: .semibold))
+                .frame(width: 36, height: 36)
+                .background {
+                    if selected {
+                        Circle()
+                            .fill(AppTheme.textPrimary.opacity(TabRailMetrics.selectedFillOpacity))
+                            .frame(width: 44, height: 44)
+                    }
+                }
                 .accessibilityHidden(true)
             Text(title)
                 .font(.caption2.weight(.semibold))
@@ -34,17 +54,12 @@ struct RailItemLabel: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .foregroundStyle(selected ? AppTheme.textPrimary : AppTheme.textSecondary)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: expands ? .infinity : nil)
         .frame(
             minWidth: TabRailMetrics.minimumHitWidth,
             minHeight: TabRailMetrics.minimumHitHeight
         )
         .contentShape(Rectangle())
-        .background {
-            if selected {
-                Capsule().fill(AppTheme.textPrimary.opacity(TabRailMetrics.selectedFillOpacity))
-            }
-        }
     }
 }
 

@@ -218,9 +218,9 @@ final class CatenaryDepthReachabilityUITests: XCTestCase {
 
     // MARK: - Visibility
 
-    /// Capsule top of the bottom bar. `FloatingTabBar` pads 6 pt above the buttons
-    /// before `glassEffect`. The buttons keep `tab_*`; the bar itself has no identifier.
-    /// Not used when the tabs are stacked in the trailing rail.
+    /// Capsule top of the bottom pill. `FloatingTabBar` pads 6 pt below the pill.
+    /// The buttons keep `tab_*`; the bar itself has no identifier.
+    /// Not used when the tabs are stacked in the side rail.
     private func tabGlassTop(_ app: XCUIApplication) -> CGFloat {
         tabButtonTop(app) - 6
     }

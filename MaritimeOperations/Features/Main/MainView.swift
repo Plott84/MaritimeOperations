@@ -15,6 +15,8 @@ struct MainView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.tabChromeLayout) private var tabChromeLayout
     @Environment(\.tabUtilityActions) private var utilities
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.floatingTabBarSuppressed) private var tabBarSuppressed
     @Bindable var session: ActiveDPSessionStore
     var onOpenRigMoves: () -> Void
     var onOpenBook: (LogBook) -> Void = { _ in }
@@ -41,8 +43,8 @@ struct MainView: View {
         Binding(get: { books }, set: { store($0) })
     }
 
-    /// Duo rail owns Books and Settings. Standard iPhones keep the toolbar buttons.
-    /// Visibility is owned by TabChrome from the selected tab; this only publishes the actions.
+    /// The side rail owns Books and Settings. Bottom-pill layouts keep the
+    /// top-corner buttons. Visibility is owned by TabChrome from the selected tab.
     private func syncRailUtilities() {
         guard tabChromeLayout == .rail else {
             utilities.clearMain()
@@ -81,16 +83,14 @@ struct MainView: View {
         .systemGlassNavigation()
         .toolbar {
             if tabChromeLayout != .rail {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showDPDaysSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("mainSettings")
-                    HomeBookStarButton(books: books) { showHomeBookPicker = true }
+                ToolbarItem(placement: .topBarTrailing) {
+                    MainCornerUtilities(
+                        books: books,
+                        onBooks: { showHomeBookPicker = true },
+                        onSettings: { showDPDaysSettings = true }
+                    )
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .onAppear(perform: syncRailUtilities)
@@ -121,11 +121,11 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 16) {
                 welcomeCard
                 HomeBookChip(books: books) { showHomeBookPicker = true }
-                primaryHeroBlock
+                primaryHeroBlock(includeDays: true)
                 if books.secondary != nil {
                     secondaryCard
                 }
-                activityCard
+                activityCard(limit: HomeActivity.rowLimit(split: false))
                 homeDisclaimer
             }
             .padding(.horizontal, 16)
@@ -136,34 +136,51 @@ struct MainView: View {
         .scrollEdgeEffectStyle(.hard, for: .top)
     }
 
-    /// Regular width. Left is the primary hero (DP timer when DP is on Main).
-    /// Right is Your books, the optional secondary compact card, then Latest Activity.
+    /// Regular width. Left is the watch: DP timer and Next watch.
+    /// Right is the book: Your books, DP DAYS, the optional secondary card,
+    /// then Latest Activity. Each column scroll is clipped above the bottom pill.
     private var regularColumns: some View {
-        HStack(alignment: .top, spacing: 0) {
-            columnScroll {
-                welcomeCard
-                primaryHeroBlock
-            }
-            Rectangle()
-                .fill(AppTheme.cardBorder)
-                .frame(width: 1)
-                .frame(maxHeight: .infinity)
-                .accessibilityHidden(true)
-            columnScroll {
-                HomeYourBooksCard(
-                    books: books,
-                    stats: logStats,
-                    onEdit: { showHomeBookPicker = true },
-                    onOpen: { onOpenBook($0.logBook) }
-                )
-                if books.secondary != nil {
-                    secondaryCard
+        GeometryReader { proxy in
+            let columnHeight = (proxy.size.height - regularBottomClearance).layoutDimension
+            HStack(alignment: .top, spacing: 0) {
+                columnScroll {
+                    welcomeCard
+                    primaryHeroBlock(includeDays: false)
                 }
-                activityCard
-                homeDisclaimer
+                .frame(height: columnHeight)
+                .clipped()
+                Rectangle()
+                    .fill(AppTheme.cardBorder)
+                    .frame(width: 1, height: columnHeight)
+                    .accessibilityHidden(true)
+                columnScroll {
+                    HomeYourBooksCard(
+                        books: books,
+                        stats: logStats,
+                        onEdit: { showHomeBookPicker = true },
+                        onOpen: { onOpenBook($0.logBook) }
+                    )
+                    if homeBook == .dp {
+                        dpDaysCard
+                    }
+                    if books.secondary != nil {
+                        secondaryCard
+                    }
+                    activityCard(limit: HomeActivity.rowLimit(split: true))
+                    homeDisclaimer
+                }
+                .frame(height: columnHeight)
+                .clipped()
             }
+            .frame(width: proxy.size.width, height: columnHeight, alignment: .top)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var regularBottomClearance: CGFloat {
+        TabBarClearance.reserved(
+            suppressed: tabBarSuppressed,
+            measured: tabBarHeight
+        )
     }
 
     /// Last row of the scroll, under the last card. One caption per size class.
@@ -187,7 +204,6 @@ struct MainView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollsAboveFloatingTabBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -199,15 +215,18 @@ struct MainView: View {
         }
     }
 
-    /// Primary hero. DP keeps the timer, idle prefill, and DP days. No second action on that hero.
-    @ViewBuilder private var primaryHeroBlock: some View {
+    /// Primary hero. DP keeps the timer and the idle next-watch card.
+    /// DP DAYS stays with the hero on one column, and moves to the book column when split.
+    @ViewBuilder private func primaryHeroBlock(includeDays: Bool) -> some View {
         switch homeBook {
         case .dp:
             timerCard
             if !session.isRunning {
                 startDPPrefillCard
             }
-            dpDaysCard
+            if includeDays {
+                dpDaysCard
+            }
         case .crane:
             craneHero
         case .ah:
@@ -217,14 +236,11 @@ struct MainView: View {
         }
     }
 
-    private var activityCard: some View {
+    private func activityCard(limit: Int) -> some View {
         HomeActivityCard(
-            book: homeBook,
-            items: activityItems,
-            primaryTitle: primaryTitle,
-            primarySymbol: primarySymbol,
-            onOpen: openActivity,
-            onEmptyPrimary: performPrimary
+            items: activityItems(limit: limit),
+            limit: limit,
+            onOpen: openActivity
         )
     }
 
@@ -238,13 +254,13 @@ struct MainView: View {
         )
     }
 
-    private var activityItems: [HomeActivityItem] {
+    private func activityItems(limit: Int) -> [HomeActivityItem] {
         HomeActivity.latest(
-            book: homeBook,
             dpEntries: entries,
             rigMoves: rigMoves,
             rovEntries: rovEntries,
-            craneEntries: craneEntries
+            craneEntries: craneEntries,
+            limit: limit
         )
     }
 
@@ -449,20 +465,6 @@ struct MainView: View {
         vesselDraft = prefill.vessel
         classDraft = prefill.dpClassLevel
         didEditPrefill = true
-    }
-
-    private var primaryTitle: String {
-        if homeBook == .dp, session.isRunning { return "Stop DP" }
-        return homeBook.hero.primary
-    }
-
-    private var primarySymbol: String {
-        if homeBook == .dp, session.isRunning { return "stop.fill" }
-        return homeBook.primarySymbol
-    }
-
-    private func performPrimary() {
-        perform(homeBook)
     }
 
     private func openActivity(_ item: HomeActivityItem) {

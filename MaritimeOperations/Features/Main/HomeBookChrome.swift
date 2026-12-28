@@ -1,21 +1,49 @@
 import SwiftUI
 
-struct HomeBookStarButton: View {
+/// Top-corner Books and Settings on layouts that keep the bottom pill.
+/// Same dark treatment, icons, and labels as the liked side menu.
+struct MainCornerUtilities: View {
     let books: HomeBooks
-    var action: () -> Void
+    var onBooks: () -> Void
+    var onSettings: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "star.fill")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(AppTheme.onTeal)
-                .frame(minWidth: 44, minHeight: 44)
-                .background(AppTheme.teal, in: Circle())
+        HStack(spacing: TabRailMetrics.itemSpacing) {
+            Button(action: onBooks) {
+                RailItemLabel(
+                    title: "Books",
+                    systemImage: "star.fill",
+                    selected: false,
+                    expands: false
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(books.voiceLabel)
+            .accessibilityHint(HomeBook.changeHint)
+            .accessibilityIdentifier("homeBookStar")
+            .accessibilityShowsLargeContentViewer {
+                Label("Books", systemImage: "star.fill")
+            }
+
+            Button(action: onSettings) {
+                RailItemLabel(
+                    title: "Settings",
+                    systemImage: "gearshape",
+                    selected: false,
+                    expands: false
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("mainSettings")
+            .accessibilityShowsLargeContentViewer {
+                Label("Settings", systemImage: "gearshape")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(books.voiceLabel)
-        .accessibilityHint(HomeBook.changeHint)
-        .accessibilityIdentifier("homeBookStar")
+        .padding(.horizontal, TabRailMetrics.paddingHorizontal)
+        .padding(.vertical, TabRailMetrics.paddingVertical)
+        .background { RailPillBackground(capsule: true) }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -659,38 +687,26 @@ struct HomeQuickStartCard: View {
 }
 
 struct HomeActivityCard: View {
-    let book: HomeBook
     let items: [HomeActivityItem]
-    var primaryTitle: String
-    var primarySymbol: String
+    var limit: Int
     var onOpen: (HomeActivityItem) -> Void
-    var onEmptyPrimary: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let copy = book.hero
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
-                header(copy)
-                Text(copy.activityCaption)
+                header
+                Text(HomeActivityCopy.caption(limit: limit))
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if items.isEmpty {
-                    Text(copy.emptyTitle)
+                    Text(HomeActivityCopy.emptyTitle)
                         .font(.subheadline)
                         .foregroundStyle(AppTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("homeActivityEmpty")
-                    HomeCTAButton(
-                        title: primaryTitle,
-                        systemImage: primarySymbol,
-                        kind: .primary,
-                        identifier: "homeEmptyCTA",
-                        spokenTitle: "\(copy.emptyTitle), \(primaryTitle)",
-                        action: onEmptyPrimary
-                    )
                 } else {
                     VStack(spacing: 0) {
                         ForEach(items) { item in
@@ -712,7 +728,7 @@ struct HomeActivityCard: View {
         .accessibilityIdentifier("homeActivity")
     }
 
-    private func header(_ copy: HomeHeroCopy) -> some View {
+    private var header: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 8) {
             Label {
@@ -733,7 +749,7 @@ struct HomeActivityCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !stacked { Spacer(minLength: 8) }
-                Text(copy.activityChip)
+                Text(HomeActivityCopy.chip(limit: limit))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(AppTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Vertical tab pill drawn into the trailing unsafe strip.
+/// Vertical tab pill drawn into the reserved unsafe strip.
 ///
-/// Horizontal: centred in the trailing safe-area strip, `(inset − 64) / 2` from the screen edge.
-/// On a 466 pt window with an 84 pt strip that is x 392–456.
+/// Horizontal: centred in the reserved safe-area strip, `(inset − 64) / 2` from the screen edge.
+/// On a 466 pt window with an 84 pt trailing strip that is x 392–456.
+/// Folded landscape with an 84 pt leading strip is x 10–74.
 ///
 /// Vertical: bottom-anchored. `maxY` is 16 pt above the bottom inset
 /// (`windowHeight − bottomInset − 16`). The utility pill sits above this rail,

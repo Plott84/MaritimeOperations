@@ -5,7 +5,7 @@ import SwiftData
 /// Hours, times, activity and notes are not part of this value.
 /// `updatedAt` is ignored, so editing an older line does not change which line is used.
 nonisolated enum DPStartPrefill {
-    static let title = "START DP · NEW WATCH"
+    static let title = "NEXT WATCH"
     static let fromLastEntry = "From your last entry"
     static let noPreviousEntry = "No previous entry"
     static let addVessel = "Add vessel"

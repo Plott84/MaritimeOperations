@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Solid DP days card. Glass stays on the tab bar and toolbar.
+/// Solid DP days card. The dark tab pill stays above the home indicator.
 struct SpecSolidCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
 

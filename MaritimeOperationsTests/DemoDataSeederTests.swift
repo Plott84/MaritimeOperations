@@ -25,7 +25,7 @@ struct DemoDataSeederTests {
         #expect(sample.rigMoves.allSatisfy { ($0.workedHours ?? 0) > 0 })
     }
 
-    @Test func dpSessionsSpanThreeWeeksAndFillFiveActivityRows() throws {
+    @Test func dpSessionsSpanThreeWeeksAndFillMixedActivityRows() throws {
         let sample = DemoDataSeeder.make(now: now, calendar: calendar)
         #expect(sample.dpEntries.contains { $0.dpClassLevel == 2 })
         #expect(sample.dpEntries.contains { $0.dpClassLevel == 3 })
@@ -42,14 +42,25 @@ struct DemoDataSeederTests {
             #expect(now.timeIntervalSince(start) <= 21 * 24 * 3600)
         }
 
-        let rows = HomeActivity.latest(
-            book: .dp,
+        let compact = HomeActivity.latest(
             dpEntries: sample.dpEntries,
             rigMoves: sample.rigMoves,
             rovEntries: sample.rovEntries,
-            craneEntries: sample.craneEntries
+            craneEntries: sample.craneEntries,
+            limit: HomeActivity.compactLimit
         )
-        #expect(rows.count == 5)
+        #expect(compact.count == 5)
+        #expect(Set(compact.map(\.book)) == Set([.dp, .anchorHandling, .rov, .crane]))
+
+        let regular = HomeActivity.latest(
+            dpEntries: sample.dpEntries,
+            rigMoves: sample.rigMoves,
+            rovEntries: sample.rovEntries,
+            craneEntries: sample.craneEntries,
+            limit: HomeActivity.regularLimit
+        )
+        #expect(regular.count == 15)
+        #expect(Set(regular.map(\.book)) == Set([.dp, .anchorHandling, .rov, .crane]))
 
         let newest = sample.dpEntries.max { lhs, rhs in
             if lhs.date != rhs.date { return lhs.date < rhs.date }

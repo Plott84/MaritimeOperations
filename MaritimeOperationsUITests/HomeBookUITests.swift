@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home book on Main. HB-04 (five Crane rows) is covered in HomeBookTests; this file
+/// Home book on Main. Mixed Latest Activity limits are covered in HomeBookTests; this file
 /// walks the phone: default DP, Crane swap, relaunch, CTAs, and the Entries star.
 final class HomeBookUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -25,8 +25,10 @@ final class HomeBookUITests: XCTestCase {
         XCTAssertFalse(chip.label.contains("Crane"))
         XCTAssertTrue(app.buttons["homeBookStar"].label.contains("On Main"))
         XCTAssertTrue(app.buttons["homeBookStar"].label.contains("D P"))
-        XCTAssertTrue(app.staticTexts["5 latest · DP"].exists)
-        XCTAssertTrue(app.staticTexts["Newest 5 records in the DP book."].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].exists)
+        XCTAssertTrue(app.staticTexts["Newest 5 entries across all books."].exists)
+        XCTAssertTrue(app.staticTexts["No entries yet."].exists)
+        XCTAssertFalse(app.staticTexts["5 latest · DP"].exists)
         XCTAssertEqual(app.buttons["tab_log"].label, "Entries")
         XCTAssertFalse(app.buttons["tab_rigMoves"].exists)
     }
@@ -84,9 +86,10 @@ final class HomeBookUITests: XCTestCase {
         XCTAssertFalse(app.buttons["New Rig Move"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["startDPNewWatch"].exists)
         XCTAssertTrue(app.buttons["homeBookChip"].label.contains("Crane"))
-        XCTAssertTrue(app.staticTexts["5 latest · Crane"].exists)
-        XCTAssertTrue(app.staticTexts["No Crane entries yet."].exists)
-        XCTAssertTrue(app.staticTexts["Newest 5 Crane entries. DP timer is not on this Home."].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].exists)
+        XCTAssertTrue(app.staticTexts["No entries yet."].exists)
+        XCTAssertTrue(app.staticTexts["Newest 5 entries across all books."].exists)
+        XCTAssertFalse(app.staticTexts["5 latest · Crane"].exists)
     }
 
     func testHB02_chipOpensTheSamePicker() throws {
@@ -253,7 +256,8 @@ final class HomeBookUITests: XCTestCase {
         XCTAssertTrue(chip.label.contains("D P"))
         XCTAssertTrue(chip.label.contains("Crane"))
         XCTAssertTrue(app.buttons["homeBookStar"].label.contains("Crane"))
-        XCTAssertTrue(app.staticTexts["5 latest · DP"].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].exists)
+        XCTAssertFalse(app.staticTexts["5 latest · DP"].exists)
         XCTAssertFalse(app.staticTexts["5 latest · Crane"].exists)
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Latest Activity")).count, 1)
         XCTAssertFalse(app.staticTexts["STARRED"].exists)
@@ -279,7 +283,7 @@ final class HomeBookUITests: XCTestCase {
         XCTAssertEqual(app.buttons["homeBookSecondaryCTA"].label, "A H on Main, New rig move")
         XCTAssertTrue(app.buttons["Start DP"].firstMatch.exists)
         XCTAssertFalse(app.buttons["New Rig Move"].exists)
-        XCTAssertTrue(app.staticTexts["5 latest · DP"].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].exists)
         XCTAssertTrue(app.buttons["homeBookChip"].label.contains("A H"))
         XCTAssertFalse(app.buttons["homeBookChip"].label.contains("Crane"))
     }
@@ -313,17 +317,19 @@ final class HomeBookUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["homeBookSecondaryStatus"].label, "00:00 · Ready")
         XCTAssertFalse(app.staticTexts["00:00"].exists)
         XCTAssertFalse(app.buttons["New Rig Move"].exists)
-        XCTAssertTrue(app.staticTexts["5 latest · Crane"].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].exists)
+        XCTAssertFalse(app.staticTexts["5 latest · Crane"].exists)
         XCTAssertFalse(app.staticTexts["5 latest · DP"].exists)
         XCTAssertTrue(app.buttons["homeBookChip"].label.contains("Crane"))
         XCTAssertTrue(app.buttons["homeBookChip"].label.contains("D P"))
     }
 
-    /// HB-13d: with Crane under a DP hero, Latest stays on DP.
-    func testHB13d_activityChipStaysOnThePrimary() throws {
+    /// HB-13d: with Crane under a DP hero, Latest still mixes every book.
+    func testHB13d_activityChipMixesAllBooks() throws {
         let app = starDPThenCrane()
-        XCTAssertTrue(app.staticTexts["5 latest · DP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Newest 5 records in the DP book."].exists)
+        XCTAssertTrue(app.staticTexts["5 latest · All"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Newest 5 entries across all books."].exists)
+        XCTAssertFalse(app.staticTexts["5 latest · DP"].exists)
         XCTAssertFalse(app.staticTexts["5 latest · Crane"].exists)
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Latest Activity")).count, 1)
     }

@@ -37,8 +37,8 @@ nonisolated enum ExportFooterMetrics {
     /// Toast sits this far above the sticky bar.
     static let toastGap: CGFloat = 8
     /// Used only until `floatingTabBarHeight` is measured.
-    /// 44 pt row + 12 pt vertical padding + 6 pt bottom padding — same floor as the other tabs.
-    static let tabBarFallback: CGFloat = 44 + 12 + 6
+    /// 54 pt rail item + 12 pt vertical padding + 6 pt bottom padding — same floor as the other tabs.
+    static let tabBarFallback: CGFloat = 54 + 12 + 6
 
     /// Top padding + button + gap under the button. About 70 pt before the tab bar.
     static var chromeHeight: CGFloat {
